@@ -23,6 +23,8 @@
         <string>carbyne</string>
         <string>livecontainer</string>
     </array>
+    <key>UIDesignRequiresCompatibility</key>
+    <true/>
     <key>UIAppFonts</key>
     <array>
         <string>PlusJakartaSans-Regular.ttf</string>
