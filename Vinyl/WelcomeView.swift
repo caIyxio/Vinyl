@@ -324,6 +324,12 @@ private struct SignedInView: View {
                 .tint(.white)
                 .background(background.ignoresSafeArea())
                 .offset(x: contentOffset)
+                .overlay {
+                    Color.black
+                        .opacity(isSidebarOpen ? 0.38 : 0)
+                        .allowsHitTesting(false)
+                        .animation(.easeInOut(duration: 0.30), value: isSidebarOpen)
+                }
                 .shadow(color: .black.opacity(isSidebarOpen ? 0.22 : 0), radius: 22, x: -8, y: 0)
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -423,7 +429,7 @@ private struct SignedInView: View {
         guard !isSidebarOpen else { return }
         isSidebarOpen = true
         withAnimation(.easeInOut(duration: 0.68)) {
-            contentOffset = sidebarWidth * 0.90
+            contentOffset = sidebarWidth * 0.42
         }
     }
 
