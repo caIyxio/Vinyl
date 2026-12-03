@@ -293,7 +293,6 @@ private struct SignedInView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
     @State private var isSidebarOpen = false
-    @State private var contentOffset: CGFloat = 0
     @State private var activeSidebarPage: SidebarPage?
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
@@ -322,14 +321,14 @@ private struct SignedInView: View {
                 }
                 .tint(.white)
                 .background(background.ignoresSafeArea())
-                .offset(x: contentOffset)
+                .offset(x: isSidebarOpen ? sidebarWidth * 0.42 : 0)
+                .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
                 .overlay {
                     Color.black
                         .opacity(isSidebarOpen ? 0.38 : 0)
                         .allowsHitTesting(false)
                         .animation(.easeInOut(duration: 0.30), value: isSidebarOpen)
                 }
-                .shadow(color: .black.opacity(isSidebarOpen ? 0.22 : 0), radius: 22, x: -8, y: 0)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if isSidebarOpen {
@@ -360,7 +359,7 @@ private struct SignedInView: View {
                 )
                 .frame(width: sidebarWidth, height: geometry.size.height)
                 .offset(x: isSidebarOpen ? 0 : -sidebarWidth)
-                .animation(.easeOut(duration: 0.30), value: isSidebarOpen)
+                .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
                 .zIndex(2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -426,17 +425,15 @@ private struct SignedInView: View {
 
     private func openSidebar(sidebarWidth: CGFloat) {
         guard !isSidebarOpen else { return }
-        isSidebarOpen = true
-        withAnimation(.easeInOut(duration: 0.68)) {
-            contentOffset = sidebarWidth * 0.42
+        withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
+            isSidebarOpen = true
         }
     }
 
     private func closeSidebar() {
         guard isSidebarOpen else { return }
-        isSidebarOpen = false
-        withAnimation(.easeInOut(duration: 0.58)) {
-            contentOffset = 0
+        withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
+            isSidebarOpen = false
         }
     }
 
@@ -497,7 +494,7 @@ private struct AccountSidebarView: View {
             Text("Vinyl")
                 .font(.custom("PlusJakartaSans-Bold", size: 25))
                 .foregroundColor(.white)
-                .padding(.top, 64)
+                .padding(.top, 16)
                 .padding(.bottom, 30)
 
             VStack(spacing: 5) {
