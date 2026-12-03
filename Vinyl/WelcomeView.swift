@@ -304,55 +304,31 @@ private struct SignedInView: View {
             let sidebarWidth = geometry.size.width * 0.52
 
             ZStack(alignment: .leading) {
-                AccountSidebarView(
-                    width: sidebarWidth,
-                    onSelect: { page in
-                        if page == .logOut {
-                            withAnimation(.easeInOut(duration: 0.28)) {
-                                isSidebarOpen = false
-                            }
-                            Task { await auth.signOut() }
-                        } else {
-                            activeSidebarPage = page
-                        }
-                    }
-                )
-                .frame(width: sidebarWidth, height: geometry.size.height)
-                .offset(x: isSidebarOpen ? 0 : -sidebarWidth * 0.16)
-
                 TabView(selection: $selectedTab) {
-                    tabRoot
+                    tabRoot(sidebarWidth: sidebarWidth)
                         .tabItem { Label("Home", systemImage: "house") }
                         .tag(0)
 
-                    tabRoot
+                    tabRoot(sidebarWidth: sidebarWidth)
                         .tabItem { Label("Search", systemImage: "magnifyingglass") }
                         .tag(1)
 
-                    tabRoot
+                    tabRoot(sidebarWidth: sidebarWidth)
                         .tabItem { Label("Library", systemImage: "music.note.list") }
                         .tag(2)
 
-                    tabRoot
+                    tabRoot(sidebarWidth: sidebarWidth)
                         .tabItem { Label("Create", systemImage: "plus") }
                         .tag(3)
                 }
                 .tint(.white)
                 .background(background.ignoresSafeArea())
                 .offset(x: contentOffset)
-                .scaleEffect(isSidebarOpen ? 0.96 : 1, anchor: .leading)
                 .shadow(color: .black.opacity(isSidebarOpen ? 0.22 : 0), radius: 22, x: -8, y: 0)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if isSidebarOpen {
                         closeSidebar()
-                    }
-                }
-                .overlay(alignment: .leading) {
-                    if isSidebarOpen {
-                        Color.black.opacity(0.001)
-                            .frame(width: 1)
-                            .allowsHitTesting(false)
                     }
                 }
                 .gesture(
@@ -361,10 +337,26 @@ private struct SignedInView: View {
                             if value.translation.width < -55 && isSidebarOpen {
                                 closeSidebar()
                             } else if value.translation.width > 65 && !isSidebarOpen {
-                                openSidebar()
+                                openSidebar(sidebarWidth: sidebarWidth)
                             }
                         }
                 )
+
+                AccountSidebarView(
+                    width: sidebarWidth,
+                    onSelect: { page in
+                        if page == .logOut {
+                            closeSidebar()
+                            Task { await auth.signOut() }
+                        } else {
+                            activeSidebarPage = page
+                        }
+                    }
+                )
+                .frame(width: sidebarWidth, height: geometry.size.height)
+                .offset(x: isSidebarOpen ? 0 : -sidebarWidth)
+                .animation(.easeOut(duration: 0.30), value: isSidebarOpen)
+                .zIndex(2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(background.ignoresSafeArea())
@@ -375,6 +367,7 @@ private struct SignedInView: View {
             }
         }
         .background(background.ignoresSafeArea())
+        .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
         .onAppear {
             UITabBar.appearance().isTranslucent = false
             let appearance = UITabBarAppearance()
@@ -382,6 +375,10 @@ private struct SignedInView: View {
             appearance.backgroundColor = UIColor(red: 0.08, green: 0.06, blue: 0.12, alpha: 1)
             UITabBar.appearance().standardAppearance = appearance
             UITabBar.appearance().scrollEdgeAppearance = appearance
+
+            let navigationFont = UIFont(name: "PlusJakartaSans-SemiBold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
+            UINavigationBar.appearance().titleTextAttributes = [.font: navigationFont, .foregroundColor: UIColor.white]
+            UINavigationBar.appearance().largeTitleTextAttributes = [.font: navigationFont, .foregroundColor: UIColor.white]
 
             let tabFont = UIFont(name: "PlusJakartaSans-Regular", size: 10) ?? .systemFont(ofSize: 10)
             UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .normal)
@@ -396,10 +393,12 @@ private struct SignedInView: View {
         }
     }
 
-    private var tabRoot: some View {
+    private func tabRoot(sidebarWidth: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Button(action: openSidebar) {
+                Button {
+                    openSidebar(sidebarWidth: sidebarWidth)
+                } label: {
                     profileAvatar
                         .frame(width: 40, height: 40)
                         .clipShape(Circle())
@@ -420,19 +419,18 @@ private struct SignedInView: View {
         .background(background.ignoresSafeArea())
     }
 
-    private func openSidebar() {
+    private func openSidebar(sidebarWidth: CGFloat) {
+        guard !isSidebarOpen else { return }
         isSidebarOpen = true
-        withAnimation(.easeOut(duration: 0.22)) {
-            contentOffset = 0
-        }
-        withAnimation(.easeInOut(duration: 0.62).delay(0.04)) {
-            contentOffset = UIScreen.main.bounds.width * 0.47
+        withAnimation(.easeInOut(duration: 0.68)) {
+            contentOffset = sidebarWidth * 0.90
         }
     }
 
     private func closeSidebar() {
+        guard isSidebarOpen else { return }
         isSidebarOpen = false
-        withAnimation(.easeInOut(duration: 0.54)) {
+        withAnimation(.easeInOut(duration: 0.58)) {
             contentOffset = 0
         }
     }
@@ -563,6 +561,7 @@ private struct SidebarDetailView: View {
                 }
             }
         }
+        .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
     }
 
     private var detailText: String {
