@@ -47,8 +47,8 @@ struct WelcomeView: View {
                         endPoint: .bottom
                     )
                 }
-                .ignoresSafeArea()
             }
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
