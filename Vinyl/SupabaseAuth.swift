@@ -8,6 +8,8 @@ final class SupabaseAuth: ObservableObject {
 
     @Published private(set) var email: String?
     @Published private(set) var avatarURL: URL?
+    @Published private(set) var displayName: String?
+    @Published private(set) var carbyneUsername: String?
     @Published private(set) var isSignedIn = false
 
     private let projectURL = URL(string: "https://vezpcrvdswyvcwdzyxnr.supabase.co")!
@@ -30,8 +32,10 @@ final class SupabaseAuth: ObservableObject {
         let email: String?
     }
 
-    private struct CarbyneProfileImage: Decodable {
+    private struct CarbyneProfile: Decodable {
         let avatar_path: String?
+        let display_name: String?
+        let username: String?
     }
 
     private struct AuthResponse: Decodable {
@@ -68,6 +72,7 @@ final class SupabaseAuth: ObservableObject {
             userID: payload.user?.id,
             avatarURL: await fetchCarbyneAvatar(userID: payload.user?.id, accessToken: access)
         ))
+        await refreshCarbyneProfile()
         return true
     }
 
@@ -88,6 +93,7 @@ final class SupabaseAuth: ObservableObject {
             userID: payload.user?.id,
             avatarURL: await fetchCarbyneAvatar(userID: payload.user?.id, accessToken: access)
         ))
+        await refreshCarbyneProfile()
     }
 
     func signOut() async {
@@ -101,6 +107,8 @@ final class SupabaseAuth: ObservableObject {
         deleteSavedSession()
         email = nil
         avatarURL = nil
+        displayName = nil
+        carbyneUsername = nil
         isSignedIn = false
     }
 
@@ -110,6 +118,7 @@ final class SupabaseAuth: ObservableObject {
             email = credentials.email
             avatarURL = await fetchCarbyneAvatar(userID: credentials.userID, accessToken: credentials.accessToken) ?? credentials.avatarURL
             isSignedIn = true
+            await refreshCarbyneProfile()
             return
         }
 
@@ -162,20 +171,35 @@ final class SupabaseAuth: ObservableObject {
         return try JSONDecoder().decode(AuthResponse.self, from: data)
     }
 
-    func refreshCarbyneAvatar() async {
+    func refreshCarbyneProfile() async {
         guard let stored = load() else { return }
-
-        // Refresh an expired session before asking Carbyne for the latest profile image.
         if stored.expiresAt.timeIntervalSinceNow <= 60 {
             await restoreSession()
         }
-
         guard let credentials = load(),
-              let latestAvatar = await fetchCarbyneAvatar(
-                userID: credentials.userID,
-                accessToken: credentials.accessToken
-              ) else { return }
+              let userID = credentials.userID,
+              var components = URLComponents(url: projectURL.appendingPathComponent("rest/v1/profiles"), resolvingAgainstBaseURL: false) else { return }
+        components.queryItems = [
+            URLQueryItem(name: "select", value: "avatar_path,display_name,username"),
+            URLQueryItem(name: "id", value: "eq." + userID)
+        ]
+        guard let url = components.url else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer " + credentials.accessToken, forHTTPHeaderField: "Authorization")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let profiles = try? JSONDecoder().decode([CarbyneProfile].self, from: data),
+              let profile = profiles.first else { return }
 
+        displayName = profile.display_name
+        carbyneUsername = profile.username
+        let latestAvatar: URL? = {
+            guard let path = profile.avatar_path, !path.isEmpty else { return nil }
+            let encodedPath = path.split(separator: "/").map { String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }.joined(separator: "/")
+            return URL(string: projectURL.absoluteString + "/storage/v1/object/public/avatars/" + encodedPath)
+        }()
         guard latestAvatar != credentials.avatarURL else { return }
         save(Credentials(
             accessToken: credentials.accessToken,
@@ -198,7 +222,7 @@ final class SupabaseAuth: ObservableObject {
         request.setValue("Bearer " + accessToken, forHTTPHeaderField: "Authorization")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
-              let profiles = try? JSONDecoder().decode([CarbyneProfileImage].self, from: data),
+              let profiles = try? JSONDecoder().decode([CarbyneProfile].self, from: data),
               let path = profiles.first?.avatar_path, !path.isEmpty else { return nil }
         let encodedPath = path.split(separator: "/").map { String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }.joined(separator: "/")
         return URL(string: projectURL.absoluteString + "/storage/v1/object/public/avatars/" + encodedPath)
