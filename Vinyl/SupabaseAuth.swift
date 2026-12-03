@@ -121,7 +121,12 @@ final class SupabaseAuth: ObservableObject {
     }
 
     private func request(path: String, body: [String: String]) async throws -> AuthResponse {
-        var request = URLRequest(url: projectURL.appendingPathComponent(path))
+        let routeParts = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        var components = URLComponents(url: projectURL.appendingPathComponent(String(routeParts[0])), resolvingAgainstBaseURL: false)!
+        if routeParts.count == 2 {
+            components.percentEncodedQuery = String(routeParts[1])
+        }
+        var request = URLRequest(url: components.url!)
         request.httpMethod = "POST"
         request.setValue(publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
