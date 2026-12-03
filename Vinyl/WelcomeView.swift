@@ -25,17 +25,14 @@ struct WelcomeView: View {
             if auth.isSignedIn {
                 SignedInView()
                     .environmentObject(auth)
-                    .transition(.move(edge: .trailing))
             } else if let screen = activeScreen {
                 AuthEntryView(mode: screen) {
                     activeScreen = nil
                 }
                 .environmentObject(auth)
                 .preferredColorScheme(.dark)
-                .transition(.move(edge: .trailing))
             } else {
                 welcomeScreen
-                    .transition(.move(edge: .leading))
             }
         }
     }
