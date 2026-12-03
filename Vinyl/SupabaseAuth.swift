@@ -7,6 +7,7 @@ final class SupabaseAuth: ObservableObject {
     static let shared = SupabaseAuth()
 
     @Published private(set) var email: String?
+    @Published private(set) var avatarURL: URL?
     @Published private(set) var isSignedIn = false
 
     private let projectURL = URL(string: "https://vezpcrvdswyvcwdzyxnr.supabase.co")!
@@ -20,10 +21,17 @@ final class SupabaseAuth: ObservableObject {
         let refreshToken: String
         let expiresAt: Date
         let email: String?
+        let avatarURL: URL?
+    }
+
+    private struct UserMetadata: Decodable {
+        let avatar_url: String?
+        let picture: String?
     }
 
     private struct AuthUser: Decodable {
         let email: String?
+        let user_metadata: UserMetadata?
     }
 
     private struct AuthResponse: Decodable {
@@ -56,7 +64,8 @@ final class SupabaseAuth: ObservableObject {
             accessToken: access,
             refreshToken: refresh,
             expiresAt: Date().addingTimeInterval(payload.expires_in ?? 3600),
-            email: payload.user?.email ?? email
+            email: payload.user?.email ?? email,
+            avatarURL: Self.avatarURL(from: payload.user?.user_metadata)
         ))
         return true
     }
@@ -88,6 +97,7 @@ final class SupabaseAuth: ObservableObject {
         }
         deleteSavedSession()
         email = nil
+        avatarURL = nil
         isSignedIn = false
     }
 
@@ -95,6 +105,7 @@ final class SupabaseAuth: ObservableObject {
         guard let credentials = load() else { return }
         if credentials.expiresAt.timeIntervalSinceNow > 60 {
             email = credentials.email
+            avatarURL = credentials.avatarURL
             isSignedIn = true
             return
         }
@@ -113,7 +124,8 @@ final class SupabaseAuth: ObservableObject {
                 accessToken: access,
                 refreshToken: refresh,
                 expiresAt: Date().addingTimeInterval(payload.expires_in ?? 3600),
-                email: payload.user?.email ?? credentials.email
+                email: payload.user?.email ?? credentials.email,
+                avatarURL: Self.avatarURL(from: payload.user?.user_metadata) ?? credentials.avatarURL
             ))
         } catch {
             deleteSavedSession()
@@ -146,6 +158,15 @@ final class SupabaseAuth: ObservableObject {
         return try JSONDecoder().decode(AuthResponse.self, from: data)
     }
 
+    private static func avatarURL(from metadata: UserMetadata?) -> URL? {
+        guard let raw = metadata?.avatar_url ?? metadata?.picture,
+              let url = URL(string: raw),
+              ["https", "http"].contains(url.scheme?.lowercased() ?? "") else {
+            return nil
+        }
+        return url
+    }
+
     private func save(_ credentials: Credentials) {
         guard let data = try? JSONEncoder().encode(credentials) else { return }
         let query: [String: Any] = [
@@ -160,6 +181,7 @@ final class SupabaseAuth: ObservableObject {
         SecItemAdd(insert as CFDictionary, nil)
 
         email = credentials.email
+        avatarURL = credentials.avatarURL
         isSignedIn = true
     }
 
