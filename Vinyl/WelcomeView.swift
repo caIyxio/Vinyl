@@ -35,6 +35,7 @@ struct WelcomeView: View {
                 welcomeScreen
             }
         }
+        .preferredColorScheme(.dark)
     }
 
     private var welcomeScreen: some View {
@@ -144,7 +145,6 @@ struct WelcomeView: View {
                 Spacer(minLength: 46)
             }
         }
-        .statusBarHidden()
         .onAppear {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 withAnimation(.easeInOut(duration: 2.4)) {
@@ -259,7 +259,6 @@ private struct AuthEntryView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea())
-        .statusBarHidden()
     }
 
     private func submit() {
