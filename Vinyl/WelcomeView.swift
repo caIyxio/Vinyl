@@ -27,7 +27,7 @@ struct WelcomeView: View {
 
             GeometryReader { geometry in
                 let revealedHeight = geometry.size.height * revealProgress
-                let featherHeight = min(76, revealedHeight)
+                let featherHeight = min(geometry.size.height * 0.25, revealedHeight)
                 let solidHeight = max(0, revealedHeight - featherHeight)
 
                 LinearGradient(
@@ -139,7 +139,7 @@ struct WelcomeView: View {
         .statusBarHidden()
         .onAppear {
             // Leave the screen fully black briefly before the gradient begins.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 withAnimation(.easeInOut(duration: 2.4)) {
                     revealProgress = 1
                 }
