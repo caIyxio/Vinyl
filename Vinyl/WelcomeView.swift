@@ -320,6 +320,9 @@ private struct SignedInView: View {
                         .tag(3)
                 }
                 .tint(.white)
+                .ignoresSafeArea()
+                .padding(.top, geometry.safeAreaInsets.top)
+                .padding(.bottom, geometry.safeAreaInsets.bottom)
                 .background(background.ignoresSafeArea())
                 .offset(x: isSidebarOpen ? sidebarWidth * 0.42 : 0)
                 .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
@@ -348,6 +351,7 @@ private struct SignedInView: View {
 
                 AccountSidebarView(
                     width: sidebarWidth,
+                    safeAreaInsets: geometry.safeAreaInsets,
                     onSelect: { page in
                         if page == .logOut {
                             closeSidebar()
@@ -370,6 +374,7 @@ private struct SignedInView: View {
                     .preferredColorScheme(.dark)
             }
         }
+        .ignoresSafeArea()
         .background(background.ignoresSafeArea())
         .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
         .onAppear {
@@ -488,6 +493,7 @@ private enum SidebarPage: String, Identifiable {
 
 private struct AccountSidebarView: View {
     let width: CGFloat
+    let safeAreaInsets: EdgeInsets
     let onSelect: (SidebarPage) -> Void
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
@@ -497,7 +503,7 @@ private struct AccountSidebarView: View {
             Text("Vinyl")
                 .font(.custom("PlusJakartaSans-Bold", size: 25))
                 .foregroundColor(.white)
-                .padding(.top, 16)
+                .padding(.top, safeAreaInsets.top + 16)
                 .padding(.bottom, 30)
 
             VStack(spacing: 5) {
@@ -514,7 +520,7 @@ private struct AccountSidebarView: View {
                 .padding(.bottom, 12)
 
             sidebarButton(.logOut, destructive: true)
-                .padding(.bottom, 28)
+                .padding(.bottom, safeAreaInsets.bottom + 28)
         }
         .padding(.horizontal, 18)
         .frame(minWidth: width, idealWidth: width, maxWidth: width, maxHeight: .infinity, alignment: .topLeading)
