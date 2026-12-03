@@ -16,7 +16,7 @@ struct WelcomeView: View {
     @State private var revealProgress: CGFloat = 0
     @State private var controlsVisible = false
     @State private var typedTagline = ""
-    @State private var activeSheet: AuthSheet?
+    @State private var activeScreen: AuthSheet?
 
     private let tagline = "Your soon favorite music app"
 
@@ -25,8 +25,19 @@ struct WelcomeView: View {
             if auth.isSignedIn {
                 SignedInView()
                     .environmentObject(auth)
+                    .transition(.move(edge: .trailing))
+            } else if let screen = activeScreen {
+                AuthEntryView(mode: screen) {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        activeScreen = nil
+                    }
+                }
+                .environmentObject(auth)
+                .preferredColorScheme(.dark)
+                .transition(.move(edge: .trailing))
             } else {
                 welcomeScreen
+                    .transition(.move(edge: .leading))
             }
         }
     }
@@ -103,7 +114,7 @@ struct WelcomeView: View {
 
                         HStack(spacing: 10) {
                             Button {
-                                activeSheet = .signUp
+                                withAnimation(.easeInOut(duration: 0.28)) { activeScreen = .signUp }
                             } label: {
                                 Text("Sign up")
                                     .font(.custom("PlusJakartaSans-SemiBold", size: 15))
@@ -116,7 +127,7 @@ struct WelcomeView: View {
                             .buttonStyle(.plain)
 
                             Button {
-                                activeSheet = .logIn
+                                withAnimation(.easeInOut(duration: 0.28)) { activeScreen = .logIn }
                             } label: {
                                 Text("Log In")
                                     .font(.custom("PlusJakartaSans-SemiBold", size: 15))
@@ -154,11 +165,7 @@ struct WelcomeView: View {
             }
             carbyne.refreshAvailability()
         }
-        .sheet(item: $activeSheet) { sheet in
-            AuthEntryView(mode: sheet)
-                .environmentObject(auth)
-                .preferredColorScheme(.dark)
-        }
+
     }
 
     private func typeTagline() {
@@ -185,7 +192,7 @@ private enum AuthSheet: String, Identifiable {
 
 private struct AuthEntryView: View {
     let mode: AuthSheet
-    @Environment(\.dismiss) private var dismiss
+    let onBack: () -> Void
     @EnvironmentObject private var auth: SupabaseAuth
     @State private var email = ""
     @State private var password = ""
@@ -194,62 +201,70 @@ private struct AuthEntryView: View {
     @State private var isError = false
 
     var body: some View {
-        NavigationView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(mode == .signUp ? "Create your account" : "Welcome back")
-                    .font(.custom("PlusJakartaSans-Bold", size: 27))
-                    .foregroundColor(.white)
-
-                TextField("Email", text: $email)
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(16)
-                    .background(.white.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-
-                SecureField("Password", text: $password)
-                    .textContentType(mode == .signUp ? .newPassword : .password)
-                    .padding(16)
-                    .background(.white.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-
-                if let message {
-                    Text(message)
-                        .font(.custom("PlusJakartaSans-Regular", size: 13))
-                        .foregroundColor(isError ? .red.opacity(0.9) : .white.opacity(0.8))
-                        .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 42, height: 42)
+                        .background(.white.opacity(0.10))
+                        .clipShape(Circle())
                 }
-
-                Button {
-                    submit()
-                } label: {
-                    HStack {
-                        if isSubmitting { ProgressView().tint(.black) }
-                        Text(mode == .signUp ? "Create account" : "Log In")
-                            .font(.custom("PlusJakartaSans-SemiBold", size: 15))
-                    }
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(Color.white)
-                    .clipShape(Capsule())
-                }
-                .disabled(isSubmitting || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
-                .opacity(isSubmitting ? 0.65 : 1)
-
+                .buttonStyle(.plain)
                 Spacer()
             }
-            .padding(24)
-            .background(Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Close") { dismiss() }
-                        .font(.custom("PlusJakartaSans-SemiBold", size: 14))
-                }
+            .padding(.bottom, 10)
+
+            Text(mode == .signUp ? "Create your account" : "Welcome back")
+                .font(.custom("PlusJakartaSans-Bold", size: 27))
+                .foregroundColor(.white)
+
+            TextField("Email", text: $email)
+                .textContentType(.emailAddress)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(16)
+                .background(.white.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+
+            SecureField("Password", text: $password)
+                .textContentType(mode == .signUp ? .newPassword : .password)
+                .padding(16)
+                .background(.white.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+
+            if let message {
+                Text(message)
+                    .font(.custom("PlusJakartaSans-Regular", size: 13))
+                    .foregroundColor(isError ? .red.opacity(0.9) : .white.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
             }
+
+            Button {
+                submit()
+            } label: {
+                HStack {
+                    if isSubmitting { ProgressView().tint(.black) }
+                    Text(mode == .signUp ? "Create account" : "Log In")
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 15))
+                }
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(Color.white)
+                .clipShape(Capsule())
+            }
+            .disabled(isSubmitting || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+            .opacity(isSubmitting ? 0.65 : 1)
+
+            Spacer()
         }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea())
+        .statusBarHidden()
     }
 
     private func submit() {
@@ -263,13 +278,12 @@ private struct AuthEntryView: View {
                 if mode == .signUp {
                     let signedIn = try await auth.signUp(email: cleanEmail, password: password)
                     if signedIn {
-                        dismiss()
+                        onBack()
                     } else {
                         message = "Check your email to confirm your account, then log in."
                     }
                 } else {
                     try await auth.signIn(email: cleanEmail, password: password)
-                    dismiss()
                 }
             } catch {
                 isError = true
