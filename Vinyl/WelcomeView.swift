@@ -582,7 +582,7 @@ private struct AccountSidebarView: View {
                     .font(.custom("PlusJakartaSans-SemiBold", size: 14))
                     .foregroundColor(.white)
                     .lineLimit(1)
-                Text(auth.carbyneUsername.map { "@\\($0)" } ?? "Carbyne")
+                Text(auth.carbyneUsername.map { username in "@\(username)" } ?? "Carbyne")
                     .font(.custom("PlusJakartaSans-Regular", size: 12))
                     .foregroundColor(.white.opacity(0.58))
                     .lineLimit(1)
@@ -659,6 +659,7 @@ private struct SidebarDetailView: View {
         case .terms: return "The Terms of Service will appear here."
         case .privacy: return "The Privacy Policy will appear here."
         case .account: return "Your account details will appear here."
+        case .switchAccounts: return ""
         case .logOut: return ""
         }
     }
