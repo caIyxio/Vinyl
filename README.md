@@ -23,3 +23,10 @@ LiveContainer is listed as a queryable scheme, but iOS does not expose a support
 ## Authentication
 
 The sign-up and login views are UI entry points only. They are not yet wired to Supabase. The next integration step is to connect the existing Carbyne Supabase project and confirm the shared profile schema and session-sharing approach. Do not put a Supabase service-role key in the iOS app.
+
+
+## Build an IPA with GitHub Actions
+
+Every push to `main` that changes the app, project, fonts, or this workflow starts **Build unsigned IPA**. It can also be started manually from the repository's Actions tab.
+
+When the workflow succeeds, download the `Vinyl-unsigned-IPA` artifact from the run. It is an unsigned development IPA: install it through your sideloading tool so that tool can sign it with your device's provisioning. It is not App Store-signed.
