@@ -295,40 +295,41 @@ private struct AuthEntryView: View {
 }
 
 private struct SignedInView: View {
-    @EnvironmentObject private var auth: SupabaseAuth
+    private let tabs: [(title: String, symbol: String)] = [
+        ("Home", "house"),
+        ("Search", "magnifyingglass"),
+        ("Library", "music.note.list"),
+        ("Create", "plus")
+    ]
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            LinearGradient(colors: VinylPalette.stops, startPoint: .top, endPoint: .bottom)
-                .opacity(0.72)
-                .ignoresSafeArea()
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
 
-            VStack(spacing: 18) {
-                Text("You're in.")
-                    .font(.custom("PlusJakartaSans-Bold", size: 36))
-                    .foregroundColor(.white)
-                if let email = auth.email {
-                    Text(email)
-                        .font(.custom("PlusJakartaSans-Regular", size: 14))
-                        .foregroundColor(.white.opacity(0.8))
-                }
-                Button {
-                    Task { await auth.signOut() }
-                } label: {
-                    Text("Log Out")
-                        .font(.custom("PlusJakartaSans-SemiBold", size: 15))
-                        .foregroundColor(.white)
+            HStack(spacing: 0) {
+                ForEach(tabs, id: \.title) { tab in
+                    Button {} label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: tab.symbol)
+                                .font(.system(size: 20, weight: .regular))
+                                .frame(height: 23)
+                            Text(tab.title)
+                                .font(.custom("PlusJakartaSans-Medium", size: 11))
+                        }
+                        .foregroundColor(.white.opacity(0.78))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .background(.white.opacity(0.12))
-                        .overlay(Capsule().stroke(.white.opacity(0.4), lineWidth: 1))
-                        .clipShape(Capsule())
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .padding(.top, 12)
             }
-            .padding(32)
+            .padding(.horizontal, 12)
+            .padding(.top, 13)
+            .padding(.bottom, 9)
+            .background(Color.white.opacity(0.045))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea())
         .statusBarHidden()
     }
 }
