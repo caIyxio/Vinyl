@@ -162,6 +162,31 @@ final class SupabaseAuth: ObservableObject {
         return try JSONDecoder().decode(AuthResponse.self, from: data)
     }
 
+    func refreshCarbyneAvatar() async {
+        guard let stored = load() else { return }
+
+        // Refresh an expired session before asking Carbyne for the latest profile image.
+        if stored.expiresAt.timeIntervalSinceNow <= 60 {
+            await restoreSession()
+        }
+
+        guard let credentials = load(),
+              let latestAvatar = await fetchCarbyneAvatar(
+                userID: credentials.userID,
+                accessToken: credentials.accessToken
+              ) else { return }
+
+        guard latestAvatar != credentials.avatarURL else { return }
+        save(Credentials(
+            accessToken: credentials.accessToken,
+            refreshToken: credentials.refreshToken,
+            expiresAt: credentials.expiresAt,
+            email: credentials.email,
+            userID: credentials.userID,
+            avatarURL: latestAvatar
+        ))
+    }
+
     private func fetchCarbyneAvatar(userID: String?, accessToken: String) async -> URL? {
         guard let userID,
               var components = URLComponents(url: projectURL.appendingPathComponent("rest/v1/profiles"), resolvingAgainstBaseURL: false) else { return nil }
