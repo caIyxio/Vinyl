@@ -3,10 +3,10 @@ import UIKit
 
 private enum VinylPalette {
     static let stops: [Color] = [
-        Color(red: 43 / 255, green: 27 / 255, blue: 74 / 255),
-        Color(red: 138 / 255, green: 47 / 255, blue: 94 / 255),
-        Color(red: 232 / 255, green: 85 / 255, blue: 74 / 255),
-        Color(red: 1, green: 180 / 255, blue: 94 / 255)
+        Color(red: 43.0 / 255.0, green: 27.0 / 255.0, blue: 74.0 / 255.0),
+        Color(red: 138.0 / 255.0, green: 47.0 / 255.0, blue: 94.0 / 255.0),
+        Color(red: 232.0 / 255.0, green: 85.0 / 255.0, blue: 74.0 / 255.0),
+        Color(red: 1.0, green: 180.0 / 255.0, blue: 94.0 / 255.0)
     ]
 }
 
@@ -21,84 +21,101 @@ struct WelcomeView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            // Full-bleed background; foreground controls remain inside the safe area.
+            Color.black
+                .ignoresSafeArea()
 
-            LinearGradient(
-                gradient: Gradient(colors: VinylPalette.stops),
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            .mask(alignment: .bottom) {
-                GeometryReader { geometry in
-                    Rectangle()
-                        .frame(height: geometry.size.height * revealProgress)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
+            GeometryReader { geometry in
+                LinearGradient(
+                    gradient: Gradient(colors: VinylPalette.stops),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: geometry.size.height * revealProgress)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .mask {
+                    // A broad alpha ramp softens the moving top edge instead of
+                    // revealing the gradient with a hard rectangular cutoff.
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .black.opacity(0.10), location: 0.18),
+                            .init(color: .black.opacity(0.48), location: 0.48),
+                            .init(color: .black, location: 0.82)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 }
+                .ignoresSafeArea()
             }
 
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
 
-                VStack(spacing: 12) {
-                    if carbyne.isAvailable {
-                        Button {
-                            carbyne.continueWithCarbyne()
-                        } label: {
-                            HStack(spacing: 11) {
-                                // Carbyne can provide the real profile image once its
-                                // app-side deep-link/avatar handoff is implemented.
-                                Image(systemName: "person.crop.circle.fill")
-                                    .font(.system(size: 27, weight: .regular))
-                                    .foregroundColor(.white.opacity(0.9))
-                                Text("Continue with Carbyne")
-                                    .font(.custom("PlusJakartaSans-SemiBold", size: 15))
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .background(.white.opacity(0.12))
-                            .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 1))
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                VStack(spacing: 24) {
+                    Text(typedTagline)
+                        .font(.custom("PlusJakartaSans-Bold", size: 30))
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(1)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: 340, minHeight: 76)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(tagline)
 
-                    HStack(spacing: 10) {
-                        Button {
-                            activeSheet = .signUp
-                        } label: {
-                            Text("Sign up")
-                                .font(.custom("PlusJakartaSans-SemiBold", size: 15))
-                                .foregroundColor(Color(red: 0.16, green: 0.10, blue: 0.25))
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 54)
-                                .background(Color.white)
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            activeSheet = .logIn
-                        } label: {
-                            Text("Log In")
-                                .font(.custom("PlusJakartaSans-SemiBold", size: 15))
+                    VStack(spacing: 12) {
+                        if carbyne.isAvailable {
+                            Button {
+                                carbyne.continueWithCarbyne()
+                            } label: {
+                                HStack(spacing: 11) {
+                                    // Carbyne can provide its real avatar through the
+                                    // app-to-app handoff once that contract is added.
+                                    Image(systemName: "person.crop.circle.fill")
+                                        .font(.system(size: 27, weight: .regular))
+                                        .foregroundColor(.white.opacity(0.9))
+                                    Text("Continue with Carbyne")
+                                        .font(.custom("PlusJakartaSans-SemiBold", size: 15))
+                                }
                                 .foregroundColor(.white)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 54)
+                                .frame(height: 56)
                                 .background(.white.opacity(0.12))
-                                .overlay(Capsule().stroke(.white.opacity(0.45), lineWidth: 1))
+                                .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 1))
                                 .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                    }
 
-                    Text(typedTagline)
-                        .font(.custom("PlusJakartaSans-Regular", size: 14))
-                        .foregroundColor(.white.opacity(0.88))
-                        .frame(minHeight: 22)
-                        .padding(.top, 5)
-                        .accessibilityLabel(tagline)
+                        HStack(spacing: 10) {
+                            Button {
+                                activeSheet = .signUp
+                            } label: {
+                                Text("Sign up")
+                                    .font(.custom("PlusJakartaSans-SemiBold", size: 15))
+                                    .foregroundColor(Color(red: 0.16, green: 0.10, blue: 0.25))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 54)
+                                    .background(Color.white)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                activeSheet = .logIn
+                            } label: {
+                                Text("Log In")
+                                    .font(.custom("PlusJakartaSans-SemiBold", size: 15))
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 54)
+                                    .background(.white.opacity(0.12))
+                                    .overlay(Capsule().stroke(.white.opacity(0.45), lineWidth: 1))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
                 .padding(.horizontal, 28)
                 .opacity(controlsVisible ? 1 : 0)
@@ -109,10 +126,10 @@ struct WelcomeView: View {
         }
         .statusBarHidden()
         .onAppear {
-            withAnimation(.easeInOut(duration: 1.55)) {
+            withAnimation(.easeInOut(duration: 2.2)) {
                 revealProgress = 1
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) {
                 withAnimation(.easeOut(duration: 0.55)) {
                     controlsVisible = true
                 }
