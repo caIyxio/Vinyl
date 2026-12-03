@@ -17,7 +17,7 @@ struct WelcomeView: View {
     @State private var typedTagline = ""
     @State private var activeSheet: AuthSheet?
 
-    private let tagline = "your soon favorite music app"
+    private let tagline = "Your soon favorite music app"
 
     var body: some View {
         ZStack {
@@ -26,26 +26,37 @@ struct WelcomeView: View {
                 .ignoresSafeArea()
 
             GeometryReader { geometry in
+                let featherHeight: CGFloat = 76
+                let revealedHeight = geometry.size.height * revealProgress
+
                 LinearGradient(
                     gradient: Gradient(colors: VinylPalette.stops),
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: geometry.size.height * revealProgress)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .frame(width: geometry.size.width, height: geometry.size.height)
                 .mask {
-                    // A broad alpha ramp softens the moving top edge instead of
-                    // revealing the gradient with a hard rectangular cutoff.
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.0),
-                            .init(color: .black.opacity(0.10), location: 0.18),
-                            .init(color: .black.opacity(0.48), location: 0.48),
-                            .init(color: .black, location: 0.82)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
+                    // The gradient itself stays full-screen, so its first visible
+                    // color is always the palette's actual top color. Only the
+                    // moving reveal edge is feathered.
+                    VStack(spacing: 0) {
+                        LinearGradient(
+                            colors: [.clear, .black],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: featherHeight)
+
+                        Rectangle()
+                            .fill(Color.black)
+                            .frame(height: revealedHeight)
+                    }
+                    .frame(width: geometry.size.width)
+                    .frame(
+                        height: featherHeight + revealedHeight,
+                        alignment: .bottom
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
             .ignoresSafeArea()
@@ -126,10 +137,14 @@ struct WelcomeView: View {
         }
         .statusBarHidden()
         .onAppear {
-            withAnimation(.easeInOut(duration: 2.2)) {
-                revealProgress = 1
+            // Leave the screen fully black briefly before the gradient begins.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
+                withAnimation(.easeInOut(duration: 2.4)) {
+                    revealProgress = 1
+                }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) {
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) {
                 withAnimation(.easeOut(duration: 0.55)) {
                     controlsVisible = true
                 }
