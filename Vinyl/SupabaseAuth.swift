@@ -1,0 +1,188 @@
+import Combine
+import Foundation
+import Security
+
+@MainActor
+final class SupabaseAuth: ObservableObject {
+    static let shared = SupabaseAuth()
+
+    @Published private(set) var email: String?
+    @Published private(set) var isSignedIn = false
+
+    private let projectURL = URL(string: "https://vezpcrvdswyvcwdzyxnr.supabase.co")!
+    // Supabase publishable keys are designed for use in client applications.
+    private let publishableKey = "sb_publishable_M--uSWMfn3aXRzCf_9DceA_M1ttIkz4"
+    private let keychainService = "com.caIyxio.vinyl.auth"
+    private let keychainAccount = "session"
+
+    private struct Credentials: Codable {
+        let accessToken: String
+        let refreshToken: String
+        let expiresAt: Date
+        let email: String?
+    }
+
+    private struct AuthUser: Decodable {
+        let email: String?
+    }
+
+    private struct AuthResponse: Decodable {
+        let access_token: String?
+        let refresh_token: String?
+        let expires_in: Double?
+        let user: AuthUser?
+    }
+
+    private struct AuthError: Decodable {
+        let msg: String?
+        let message: String?
+        let error_description: String?
+    }
+
+    private init() {
+        Task { await restoreSession() }
+    }
+
+    func signUp(email: String, password: String) async throws -> Bool {
+        let payload = try await request(
+            path: "/auth/v1/signup",
+            body: ["email": email, "password": password]
+        )
+        guard let access = payload.access_token,
+              let refresh = payload.refresh_token else {
+            return false
+        }
+        save(Credentials(
+            accessToken: access,
+            refreshToken: refresh,
+            expiresAt: Date().addingTimeInterval(payload.expires_in ?? 3600),
+            email: payload.user?.email ?? email
+        ))
+        return true
+    }
+
+    func signIn(email: String, password: String) async throws {
+        let payload = try await request(
+            path: "/auth/v1/token?grant_type=password",
+            body: ["email": email, "password": password]
+        )
+        guard let access = payload.access_token,
+              let refresh = payload.refresh_token else {
+            throw AuthFailure(message: "Supabase did not return a session. Try again.")
+        }
+        save(Credentials(
+            accessToken: access,
+            refreshToken: refresh,
+            expiresAt: Date().addingTimeInterval(payload.expires_in ?? 3600),
+            email: payload.user?.email ?? email
+        ))
+    }
+
+    func signOut() async {
+        if let credentials = load() {
+            var request = URLRequest(url: projectURL.appendingPathComponent("auth/v1/logout"))
+            request.httpMethod = "POST"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+            _ = try? await URLSession.shared.data(for: request)
+        }
+        deleteSavedSession()
+        email = nil
+        isSignedIn = false
+    }
+
+    private func restoreSession() async {
+        guard let credentials = load() else { return }
+        if credentials.expiresAt.timeIntervalSinceNow > 60 {
+            email = credentials.email
+            isSignedIn = true
+            return
+        }
+
+        do {
+            let payload = try await request(
+                path: "/auth/v1/token?grant_type=refresh_token",
+                body: ["refresh_token": credentials.refreshToken]
+            )
+            guard let access = payload.access_token,
+                  let refresh = payload.refresh_token else {
+                deleteSavedSession()
+                return
+            }
+            save(Credentials(
+                accessToken: access,
+                refreshToken: refresh,
+                expiresAt: Date().addingTimeInterval(payload.expires_in ?? 3600),
+                email: payload.user?.email ?? credentials.email
+            ))
+        } catch {
+            deleteSavedSession()
+        }
+    }
+
+    private func request(path: String, body: [String: String]) async throws -> AuthResponse {
+        var request = URLRequest(url: projectURL.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw AuthFailure(message: "The server returned an invalid response.")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let detail = try? JSONDecoder().decode(AuthError.self, from: data)
+            throw AuthFailure(message:
+                detail?.msg ?? detail?.message ?? detail?.error_description
+                ?? "Authentication failed (\(http.statusCode))."
+            )
+        }
+        return try JSONDecoder().decode(AuthResponse.self, from: data)
+    }
+
+    private func save(_ credentials: Credentials) {
+        guard let data = try? JSONEncoder().encode(credentials) else { return }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount
+        ]
+        SecItemDelete(query as CFDictionary)
+        var insert = query
+        insert[kSecValueData as String] = data
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(insert as CFDictionary, nil)
+
+        email = credentials.email
+        isSignedIn = true
+    }
+
+    private func load() -> Credentials? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return try? JSONDecoder().decode(Credentials.self, from: data)
+    }
+
+    private func deleteSavedSession() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+}
+
+struct AuthFailure: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
