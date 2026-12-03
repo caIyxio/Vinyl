@@ -9,6 +9,7 @@
     A10000000000000000000001 /* VinylApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001; };
     A10000000000000000000002 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002; };
     A10000000000000000000003 /* CarbyneBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003; };
+    A10000000000000000000007 /* SupabaseAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009; };
     A10000000000000000000004 /* PlusJakartaSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004; };
     A10000000000000000000005 /* PlusJakartaSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005; };
     A10000000000000000000006 /* PlusJakartaSans-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006; };
@@ -23,6 +24,7 @@
     A20000000000000000000006 /* PlusJakartaSans-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = ../fonts/PlusJakartaSans-Bold.ttf; sourceTree = "<group>"; };
     A20000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
     A20000000000000000000008 /* Vinyl.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vinyl.app; sourceTree = BUILT_PRODUCTS_DIR; };
+    A20000000000000000000009 /* SupabaseAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuth.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,6 +43,7 @@
         A20000000000000000000001 /* VinylApp.swift */,
         A20000000000000000000002 /* WelcomeView.swift */,
         A20000000000000000000003 /* CarbyneBridge.swift */,
+        A20000000000000000000009 /* SupabaseAuth.swift */,
         A20000000000000000000007 /* Info.plist */,
         A20000000000000000000004 /* PlusJakartaSans-Regular.ttf */,
         A20000000000000000000005 /* PlusJakartaSans-SemiBold.ttf */,
@@ -109,6 +112,7 @@
         A10000000000000000000001 /* VinylApp.swift in Sources */,
         A10000000000000000000002 /* WelcomeView.swift in Sources */,
         A10000000000000000000003 /* CarbyneBridge.swift in Sources */,
+        A10000000000000000000007 /* SupabaseAuth.swift in Sources */,
       );
       runOnlyForDeploymentPostprocessing = 0;
     };
