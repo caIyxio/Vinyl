@@ -525,7 +525,7 @@ private struct AccountSidebarView: View {
                     .font(.system(size: 17, weight: .regular))
                     .frame(width: 22)
                 Text(page.rawValue)
-                    .font(.custom("PlusJakartaSans-Medium", size: 13))
+                    .font(.custom("PlusJakartaSans-SemiBold", size: 13))
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -557,7 +557,7 @@ private struct SidebarDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
-                        .font(.custom("PlusJakartaSans-Medium", size: 14))
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 14))
                 }
             }
         }
