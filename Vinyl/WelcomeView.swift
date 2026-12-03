@@ -291,7 +291,7 @@ private struct AuthEntryView: View {
 
 private struct SignedInView: View {
     @EnvironmentObject private var auth: SupabaseAuth
-    @Environment(\\.scenePhase) private var scenePhase
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
     @State private var isSidebarOpen = false
     @State private var activeSidebarPage: SidebarPage?
