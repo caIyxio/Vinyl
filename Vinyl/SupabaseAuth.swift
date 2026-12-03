@@ -83,7 +83,8 @@ final class SupabaseAuth: ObservableObject {
             accessToken: access,
             refreshToken: refresh,
             expiresAt: Date().addingTimeInterval(payload.expires_in ?? 3600),
-            email: payload.user?.email ?? email
+            email: payload.user?.email ?? email,
+            avatarURL: Self.avatarURL(from: payload.user?.user_metadata)
         ))
     }
 
