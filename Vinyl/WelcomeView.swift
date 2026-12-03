@@ -291,6 +291,7 @@ private struct AuthEntryView: View {
 
 private struct SignedInView: View {
     @EnvironmentObject private var auth: SupabaseAuth
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
     @State private var showingSettings = false
 
@@ -327,6 +328,17 @@ private struct SignedInView: View {
             appearance.backgroundColor = UIColor(red: 0.08, green: 0.06, blue: 0.12, alpha: 1)
             UITabBar.appearance().standardAppearance = appearance
             UITabBar.appearance().scrollEdgeAppearance = appearance
+
+            let tabFont = UIFont(name: "PlusJakartaSans-Regular", size: 10) ?? .systemFont(ofSize: 10)
+            UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .normal)
+            UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .selected)
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await auth.refreshCarbyneAvatar()
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
         }
     }
 
