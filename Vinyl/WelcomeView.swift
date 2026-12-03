@@ -291,36 +291,90 @@ private struct AuthEntryView: View {
 
 private struct SignedInView: View {
     @EnvironmentObject private var auth: SupabaseAuth
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
-    @State private var showingSettings = false
+    @State private var isSidebarOpen = false
+    @State private var activeSidebarPage: SidebarPage?
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            tabRoot
-                .tabItem { Label("Home", systemImage: "house") }
-                .tag(0)
+        GeometryReader { geometry in
+            let sidebarWidth = geometry.size.width * 0.52
 
-            tabRoot
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }
-                .tag(1)
+            ZStack(alignment: .leading) {
+                AccountSidebarView(
+                    width: sidebarWidth,
+                    onSelect: { page in
+                        if page == .logOut {
+                            withAnimation(.easeInOut(duration: 0.28)) {
+                                isSidebarOpen = false
+                            }
+                            Task { await auth.signOut() }
+                        } else {
+                            activeSidebarPage = page
+                        }
+                    }
+                )
+                .frame(width: sidebarWidth, height: geometry.size.height)
+                .offset(x: isSidebarOpen ? 0 : -sidebarWidth * 0.16)
 
-            tabRoot
-                .tabItem { Label("Library", systemImage: "music.note.list") }
-                .tag(2)
+                TabView(selection: $selectedTab) {
+                    tabRoot
+                        .tabItem { Label("Home", systemImage: "house") }
+                        .tag(0)
 
-            tabRoot
-                .tabItem { Label("Create", systemImage: "plus") }
-                .tag(3)
+                    tabRoot
+                        .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                        .tag(1)
+
+                    tabRoot
+                        .tabItem { Label("Library", systemImage: "music.note.list") }
+                        .tag(2)
+
+                    tabRoot
+                        .tabItem { Label("Create", systemImage: "plus") }
+                        .tag(3)
+                }
+                .tint(.white)
+                .background(background.ignoresSafeArea())
+                .offset(x: isSidebarOpen ? sidebarWidth * 0.86 : 0)
+                .scaleEffect(isSidebarOpen ? 0.94 : 1, anchor: .leading)
+                .shadow(color: .black.opacity(isSidebarOpen ? 0.28 : 0), radius: 22, x: -8, y: 0)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if isSidebarOpen {
+                        closeSidebar()
+                    }
+                }
+                .overlay(alignment: .leading) {
+                    if isSidebarOpen {
+                        Color.black.opacity(0.001)
+                            .frame(width: 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .gesture(
+                    DragGesture(minimumDistance: 18)
+                        .onEnded { value in
+                            if value.translation.width < -55 && isSidebarOpen {
+                                closeSidebar()
+                            } else if value.translation.width > 65 && !isSidebarOpen {
+                                openSidebar()
+                            }
+                        }
+                )
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(background.ignoresSafeArea())
+            .clipped()
+            .animation(.spring(response: 0.38, dampingFraction: 0.88), value: isSidebarOpen)
+            .sheet(item: $activeSidebarPage) { page in
+                SidebarDetailView(page: page)
+                    .preferredColorScheme(.dark)
+            }
         }
-        .tint(.white)
         .background(background.ignoresSafeArea())
-        .sheet(isPresented: $showingSettings) {
-            SettingsPlaceholderView()
-                .preferredColorScheme(.dark)
-        }
         .onAppear {
             UITabBar.appearance().isTranslucent = false
             let appearance = UITabBarAppearance()
@@ -345,26 +399,15 @@ private struct SignedInView: View {
     private var tabRoot: some View {
         VStack(spacing: 0) {
             HStack {
-                Menu {
-                    Button {
-                        showingSettings = true
-                    } label: {
-                        Label("Settings", systemImage: "gearshape")
-                    }
-
-                    Button(role: .destructive) {
-                        Task { await auth.signOut() }
-                    } label: {
-                        Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
-                    }
-                } label: {
+                Button(action: openSidebar) {
                     profileAvatar
                         .frame(width: 40, height: 40)
                         .clipShape(Circle())
                         .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 1))
                         .contentShape(Circle())
                 }
-                .accessibilityLabel("Account menu")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open account sidebar")
 
                 Spacer()
             }
@@ -375,6 +418,18 @@ private struct SignedInView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(background.ignoresSafeArea())
+    }
+
+    private func openSidebar() {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
+            isSidebarOpen = true
+        }
+    }
+
+    private func closeSidebar() {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
+            isSidebarOpen = false
+        }
     }
 
     @ViewBuilder
@@ -399,24 +454,121 @@ private struct SignedInView: View {
     }
 }
 
-private struct SettingsPlaceholderView: View {
-    @Environment(\.dismiss) private var dismiss
+private enum SidebarPage: String, Identifiable {
+    case settings = "Settings & Privacy"
+    case moreInfo = "More info"
+    case notifications = "Notifications"
+    case terms = "Terms Of Service"
+    case privacy = "Privacy Policy"
+    case account = "Account"
+    case logOut = "Log out"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .settings: return "gearshape"
+        case .moreInfo: return "info.circle"
+        case .notifications: return "bell"
+        case .terms: return "doc.text"
+        case .privacy: return "hand.raised"
+        case .account: return "person.crop.circle"
+        case .logOut: return "rectangle.portrait.and.arrow.right"
+        }
+    }
+}
+
+private struct AccountSidebarView: View {
+    let width: CGFloat
+    let onSelect: (SidebarPage) -> Void
+
+    private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Vinyl")
+                .font(.custom("PlusJakartaSans-Bold", size: 25))
+                .foregroundColor(.white)
+                .padding(.top, 64)
+                .padding(.bottom, 30)
+
+            VStack(spacing: 5) {
+                ForEach([SidebarPage.settings, .moreInfo, .notifications, .terms, .privacy, .account]) { page in
+                    sidebarButton(page)
+                }
+            }
+
+            Spacer(minLength: 24)
+
+            Rectangle()
+                .fill(.white.opacity(0.12))
+                .frame(height: 1)
+                .padding(.bottom, 12)
+
+            sidebarButton(.logOut, destructive: true)
+                .padding(.bottom, 28)
+        }
+        .padding(.horizontal, 18)
+        .frame(width: width, height: .infinity, alignment: .topLeading)
+        .background(background.ignoresSafeArea())
+    }
+
+    private func sidebarButton(_ page: SidebarPage, destructive: Bool = false) -> some View {
+        Button {
+            onSelect(page)
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: page.icon)
+                    .font(.system(size: 17, weight: .regular))
+                    .frame(width: 22)
+                Text(page.rawValue)
+                    .font(.custom("PlusJakartaSans-Medium", size: 13))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundColor(destructive ? Color.red.opacity(0.9) : .white.opacity(0.88))
+            .padding(.horizontal, 10)
+            .frame(height: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct SidebarDetailView: View {
+    let page: SidebarPage
+    @Environment(\\.dismiss) private var dismiss
 
     var body: some View {
         NavigationView {
             ZStack {
                 Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
-                Text("Settings will be available soon.")
+                Text(detailText)
                     .font(.custom("PlusJakartaSans-Regular", size: 14))
                     .foregroundColor(.white.opacity(0.65))
+                    .multilineTextAlignment(.center)
+                    .padding(28)
             }
-            .navigationTitle("Settings")
+            .navigationTitle(page.rawValue)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
+                        .font(.custom("PlusJakartaSans-Medium", size: 14))
                 }
             }
+        }
+    }
+
+    private var detailText: String {
+        switch page {
+        case .settings: return "Settings and privacy controls will appear here."
+        case .moreInfo: return "More information about Vinyl will appear here."
+        case .notifications: return "Your notification preferences will appear here."
+        case .terms: return "The Terms of Service will appear here."
+        case .privacy: return "The Privacy Policy will appear here."
+        case .account: return "Your account details will appear here."
+        case .logOut: return ""
         }
     }
 }
