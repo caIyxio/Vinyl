@@ -293,6 +293,7 @@ private struct SignedInView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
     @State private var isSidebarOpen = false
+    @GestureState private var sidebarDragTranslation: CGFloat = 0
     @State private var activeSidebarPage: SidebarPage?
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
@@ -300,6 +301,10 @@ private struct SignedInView: View {
     var body: some View {
         GeometryReader { geometry in
             let sidebarWidth = geometry.size.width * 0.70
+            let dragProgress = isSidebarOpen
+                ? 1 + min(0, sidebarDragTranslation / sidebarWidth)
+                : max(0, sidebarDragTranslation / sidebarWidth)
+            let sidebarProgress = min(max(dragProgress, 0), 1)
 
             ZStack(alignment: .leading) {
                 TabView(selection: $selectedTab) {
@@ -324,11 +329,11 @@ private struct SignedInView: View {
                 .padding(.bottom, geometry.safeAreaInsets.bottom)
                 .ignoresSafeArea()
                 .background(background.ignoresSafeArea())
-                .offset(x: isSidebarOpen ? sidebarWidth * 0.42 : 0)
+                .offset(x: sidebarWidth * 0.42 * sidebarProgress)
                 .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
                 .overlay {
                     Color.black
-                        .opacity(isSidebarOpen ? 0.38 : 0)
+                        .opacity(0.38 * sidebarProgress)
                         .allowsHitTesting(false)
                         .animation(.easeInOut(duration: 0.30), value: isSidebarOpen)
                 }
@@ -339,7 +344,10 @@ private struct SignedInView: View {
                     }
                 }
                 .gesture(
-                    DragGesture(minimumDistance: 18)
+                    DragGesture(minimumDistance: 2)
+                        .updating($sidebarDragTranslation) { value, state, _ in
+                            state = value.translation.width
+                        }
                         .onEnded { value in
                             if value.translation.width < -55 && isSidebarOpen {
                                 closeSidebar()
@@ -353,7 +361,7 @@ private struct SignedInView: View {
                     width: sidebarWidth,
                     safeAreaInsets: geometry.safeAreaInsets,
                     onSelect: { page in
-                        if page == .logOut {
+                        if page == .logOut || page == .switchAccounts {
                             closeSidebar()
                             Task { await auth.signOut() }
                         } else {
@@ -362,7 +370,7 @@ private struct SignedInView: View {
                     }
                 )
                 .frame(width: sidebarWidth, height: geometry.size.height)
-                .offset(x: isSidebarOpen ? 0 : -sidebarWidth)
+                .offset(x: -sidebarWidth * (1 - sidebarProgress))
                 .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
                 .zIndex(2)
             }
@@ -396,7 +404,7 @@ private struct SignedInView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
-                await auth.refreshCarbyneAvatar()
+                await auth.refreshCarbyneProfile()
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
         }
@@ -474,6 +482,7 @@ private enum SidebarPage: String, Identifiable {
     case terms = "Terms Of Service"
     case privacy = "Privacy Policy"
     case account = "Account"
+    case switchAccounts = "Switch accounts"
     case logOut = "Log out"
 
     var id: String { rawValue }
@@ -486,6 +495,7 @@ private enum SidebarPage: String, Identifiable {
         case .terms: return "doc.text"
         case .privacy: return "hand.raised"
         case .account: return "person.crop.circle"
+        case .switchAccounts: return "person.2"
         case .logOut: return "rectangle.portrait.and.arrow.right"
         }
     }
@@ -495,16 +505,39 @@ private struct AccountSidebarView: View {
     let width: CGFloat
     let safeAreaInsets: EdgeInsets
     let onSelect: (SidebarPage) -> Void
+    @EnvironmentObject private var auth: SupabaseAuth
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Vinyl")
-                .font(.custom("PlusJakartaSans-Bold", size: 25))
-                .foregroundColor(.white)
-                .padding(.top, max(safeAreaInsets.top, 47) + 20)
-                .padding(.bottom, 30)
+            accountCard
+                .padding(.top, max(safeAreaInsets.top, 47) + 14)
+                .padding(.bottom, 18)
+
+            Button {
+                onSelect(.switchAccounts)
+            } label: {
+                HStack(spacing: 13) {
+                    Image(systemName: "person.2")
+                        .font(.system(size: 17, weight: .regular))
+                        .frame(width: 22)
+                    Text("Switch accounts")
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 13))
+                    Spacer()
+                }
+                .foregroundColor(.white.opacity(0.88))
+                .padding(.horizontal, 10)
+                .frame(height: 46)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Rectangle()
+                .fill(.white.opacity(0.12))
+                .frame(height: 1)
+                .padding(.top, 4)
+                .padding(.bottom, 18)
 
             VStack(spacing: 5) {
                 ForEach([SidebarPage.settings, .moreInfo, .notifications, .terms, .privacy, .account]) { page in
@@ -526,6 +559,48 @@ private struct AccountSidebarView: View {
         .frame(minWidth: width, idealWidth: width, maxWidth: width, maxHeight: .infinity, alignment: .topLeading)
         .background(background.ignoresSafeArea())
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var accountCard: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let url = auth.avatarURL {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        accountAvatarFallback
+                    }
+                } else {
+                    accountAvatarFallback
+                }
+            }
+            .frame(width: 52, height: 52)
+            .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(auth.displayName?.isEmpty == false ? auth.displayName! : (auth.email?.components(separatedBy: "@").first ?? "Vinyl account"))
+                    .font(.custom("PlusJakartaSans-SemiBold", size: 14))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                Text(auth.carbyneUsername.map { "@\\($0)" } ?? "Carbyne")
+                    .font(.custom("PlusJakartaSans-Regular", size: 12))
+                    .foregroundColor(.white.opacity(0.58))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.075))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private var accountAvatarFallback: some View {
+        Image(systemName: "person.crop.circle.fill")
+            .resizable()
+            .scaledToFit()
+            .foregroundColor(.white.opacity(0.82))
+            .padding(2)
     }
 
     private func sidebarButton(_ page: SidebarPage, destructive: Bool = false) -> some View {
