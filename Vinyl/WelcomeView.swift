@@ -299,7 +299,7 @@ private struct SignedInView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let sidebarWidth = geometry.size.width * 0.62
+            let sidebarWidth = geometry.size.width * 0.70
 
             ZStack(alignment: .leading) {
                 TabView(selection: $selectedTab) {
@@ -503,7 +503,7 @@ private struct AccountSidebarView: View {
             Text("Vinyl")
                 .font(.custom("PlusJakartaSans-Bold", size: 25))
                 .foregroundColor(.white)
-                .padding(.top, safeAreaInsets.top + 16)
+                .padding(.top, max(safeAreaInsets.top, 47) + 20)
                 .padding(.bottom, 30)
 
             VStack(spacing: 5) {
@@ -525,6 +525,7 @@ private struct AccountSidebarView: View {
         .padding(.horizontal, 18)
         .frame(minWidth: width, idealWidth: width, maxWidth: width, maxHeight: .infinity, alignment: .topLeading)
         .background(background.ignoresSafeArea())
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func sidebarButton(_ page: SidebarPage, destructive: Bool = false) -> some View {
