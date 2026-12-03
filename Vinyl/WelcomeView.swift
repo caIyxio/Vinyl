@@ -12,6 +12,7 @@ private enum VinylPalette {
 
 struct WelcomeView: View {
     @StateObject private var carbyne = CarbyneBridge.shared
+    @StateObject private var auth = SupabaseAuth.shared
     @State private var revealProgress: CGFloat = 0
     @State private var controlsVisible = false
     @State private var typedTagline = ""
@@ -20,15 +21,23 @@ struct WelcomeView: View {
     private let tagline = "Your soon favorite music app"
 
     var body: some View {
+        Group {
+            if auth.isSignedIn {
+                SignedInView()
+                    .environmentObject(auth)
+            } else {
+                welcomeScreen
+            }
+        }
+    }
+
+    private var welcomeScreen: some View {
         ZStack {
-            // Full-bleed background; foreground controls remain inside the safe area.
-            Color.black
-                .ignoresSafeArea()
+            Color.black.ignoresSafeArea()
 
             GeometryReader { geometry in
-                let revealedHeight = geometry.size.height * revealProgress
-                let featherHeight = min(geometry.size.height * 0.25, revealedHeight)
-                let solidHeight = max(0, revealedHeight - featherHeight)
+                let featherHeight = geometry.size.height * 0.40
+                let solidHeight = max(0, geometry.size.height * revealProgress - featherHeight)
 
                 LinearGradient(
                     gradient: Gradient(colors: VinylPalette.stops),
@@ -37,9 +46,6 @@ struct WelcomeView: View {
                 )
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .mask {
-                    // The gradient itself stays full-screen, so its first visible
-                    // color is always the palette's actual top color. Only the
-                    // moving reveal edge is feathered.
                     VStack(spacing: 0) {
                         LinearGradient(
                             colors: [.clear, .black],
@@ -53,25 +59,23 @@ struct WelcomeView: View {
                             .frame(height: solidHeight)
                     }
                     .frame(width: geometry.size.width)
-                    .frame(
-                        height: revealedHeight,
-                        alignment: .bottom
-                    )
+                    .frame(height: featherHeight + solidHeight, alignment: .bottom)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
+                .opacity(revealProgress > 0 ? 1 : 0)
             }
             .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
 
-                VStack(spacing: 24) {
+                VStack(spacing: 38) {
                     Text(typedTagline)
-                        .font(.custom("PlusJakartaSans-Bold", size: 30))
+                        .font(.custom("PlusJakartaSans-Bold", size: 36))
                         .multilineTextAlignment(.center)
-                        .lineSpacing(1)
+                        .lineSpacing(2)
                         .foregroundColor(.white)
-                        .frame(maxWidth: 340, minHeight: 76)
+                        .frame(maxWidth: 350, minHeight: 92)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(tagline)
 
@@ -81,8 +85,6 @@ struct WelcomeView: View {
                                 carbyne.continueWithCarbyne()
                             } label: {
                                 HStack(spacing: 11) {
-                                    // Carbyne can provide its real avatar through the
-                                    // app-to-app handoff once that contract is added.
                                     Image(systemName: "person.crop.circle.fill")
                                         .font(.system(size: 27, weight: .regular))
                                         .foregroundColor(.white.opacity(0.9))
@@ -138,7 +140,6 @@ struct WelcomeView: View {
         }
         .statusBarHidden()
         .onAppear {
-            // Leave the screen fully black briefly before the gradient begins.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 withAnimation(.easeInOut(duration: 2.4)) {
                     revealProgress = 1
@@ -155,6 +156,7 @@ struct WelcomeView: View {
         }
         .sheet(item: $activeSheet) { sheet in
             AuthEntryView(mode: sheet)
+                .environmentObject(auth)
                 .preferredColorScheme(.dark)
         }
     }
@@ -178,21 +180,24 @@ struct WelcomeView: View {
 private enum AuthSheet: String, Identifiable {
     case signUp
     case logIn
-
     var id: String { rawValue }
 }
 
 private struct AuthEntryView: View {
     let mode: AuthSheet
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var auth: SupabaseAuth
     @State private var email = ""
     @State private var password = ""
+    @State private var isSubmitting = false
+    @State private var message: String?
+    @State private var isError = false
 
     var body: some View {
         NavigationView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(mode == .signUp ? "Create your account" : "Welcome back")
-                    .font(.custom("PlusJakartaSans-SemiBold", size: 25))
+                    .font(.custom("PlusJakartaSans-Bold", size: 27))
                     .foregroundColor(.white)
 
                 TextField("Email", text: $email)
@@ -210,9 +215,29 @@ private struct AuthEntryView: View {
                     .background(.white.opacity(0.1))
                     .clipShape(RoundedRectangle(cornerRadius: 14))
 
-                Text("Account authentication will connect to the shared Carbyne Supabase project.")
-                    .font(.custom("PlusJakartaSans-Regular", size: 12))
-                    .foregroundColor(.white.opacity(0.65))
+                if let message {
+                    Text(message)
+                        .font(.custom("PlusJakartaSans-Regular", size: 13))
+                        .foregroundColor(isError ? .red.opacity(0.9) : .white.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Button {
+                    submit()
+                } label: {
+                    HStack {
+                        if isSubmitting { ProgressView().tint(.black) }
+                        Text(mode == .signUp ? "Create account" : "Log In")
+                            .font(.custom("PlusJakartaSans-SemiBold", size: 15))
+                    }
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Color.white)
+                    .clipShape(Capsule())
+                }
+                .disabled(isSubmitting || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                .opacity(isSubmitting ? 0.65 : 1)
 
                 Spacer()
             }
@@ -225,5 +250,71 @@ private struct AuthEntryView: View {
                 }
             }
         }
+    }
+
+    private func submit() {
+        guard !isSubmitting else { return }
+        isSubmitting = true
+        message = nil
+        isError = false
+        Task {
+            do {
+                let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                if mode == .signUp {
+                    let signedIn = try await auth.signUp(email: cleanEmail, password: password)
+                    if signedIn {
+                        dismiss()
+                    } else {
+                        message = "Check your email to confirm your account, then log in."
+                    }
+                } else {
+                    try await auth.signIn(email: cleanEmail, password: password)
+                    dismiss()
+                }
+            } catch {
+                isError = true
+                message = error.localizedDescription
+            }
+            isSubmitting = false
+        }
+    }
+}
+
+private struct SignedInView: View {
+    @EnvironmentObject private var auth: SupabaseAuth
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            LinearGradient(colors: VinylPalette.stops, startPoint: .top, endPoint: .bottom)
+                .opacity(0.72)
+                .ignoresSafeArea()
+
+            VStack(spacing: 18) {
+                Text("You're in.")
+                    .font(.custom("PlusJakartaSans-Bold", size: 36))
+                    .foregroundColor(.white)
+                if let email = auth.email {
+                    Text(email)
+                        .font(.custom("PlusJakartaSans-Regular", size: 14))
+                        .foregroundColor(.white.opacity(0.8))
+                }
+                Button {
+                    Task { await auth.signOut() }
+                } label: {
+                    Text("Log Out")
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 15))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .background(.white.opacity(0.12))
+                        .overlay(Capsule().stroke(.white.opacity(0.4), lineWidth: 1))
+                        .clipShape(Capsule())
+                }
+                .padding(.top, 12)
+            }
+            .padding(32)
+        }
+        .statusBarHidden()
     }
 }
