@@ -294,6 +294,7 @@ private struct SignedInView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
     @State private var isSidebarOpen = false
+    @State private var contentOffset: CGFloat = 0
     @State private var activeSidebarPage: SidebarPage?
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
@@ -338,9 +339,9 @@ private struct SignedInView: View {
                 }
                 .tint(.white)
                 .background(background.ignoresSafeArea())
-                .offset(x: isSidebarOpen ? sidebarWidth * 0.86 : 0)
-                .scaleEffect(isSidebarOpen ? 0.94 : 1, anchor: .leading)
-                .shadow(color: .black.opacity(isSidebarOpen ? 0.28 : 0), radius: 22, x: -8, y: 0)
+                .offset(x: contentOffset)
+                .scaleEffect(isSidebarOpen ? 0.96 : 1, anchor: .leading)
+                .shadow(color: .black.opacity(isSidebarOpen ? 0.22 : 0), radius: 22, x: -8, y: 0)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if isSidebarOpen {
@@ -368,8 +369,7 @@ private struct SignedInView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(background.ignoresSafeArea())
             .clipped()
-            .animation(.spring(response: 0.38, dampingFraction: 0.88), value: isSidebarOpen)
-            .sheet(item: $activeSidebarPage) { page in
+                        .sheet(item: $activeSidebarPage) { page in
                 SidebarDetailView(page: page)
                     .preferredColorScheme(.dark)
             }
@@ -421,14 +421,19 @@ private struct SignedInView: View {
     }
 
     private func openSidebar() {
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
-            isSidebarOpen = true
+        isSidebarOpen = true
+        withAnimation(.easeOut(duration: 0.22)) {
+            contentOffset = 0
+        }
+        withAnimation(.easeInOut(duration: 0.62).delay(0.04)) {
+            contentOffset = UIScreen.main.bounds.width * 0.47
         }
     }
 
     private func closeSidebar() {
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
-            isSidebarOpen = false
+        isSidebarOpen = false
+        withAnimation(.easeInOut(duration: 0.54)) {
+            contentOffset = 0
         }
     }
 
@@ -509,7 +514,7 @@ private struct AccountSidebarView: View {
                 .padding(.bottom, 28)
         }
         .padding(.horizontal, 18)
-        .frame(width: width, maxHeight: .infinity, alignment: .topLeading)
+        .frame(minWidth: width, idealWidth: width, maxWidth: width, maxHeight: .infinity, alignment: .topLeading)
         .background(background.ignoresSafeArea())
     }
 
