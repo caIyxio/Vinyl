@@ -26,8 +26,9 @@ struct WelcomeView: View {
                 .ignoresSafeArea()
 
             GeometryReader { geometry in
-                let featherHeight: CGFloat = 76
                 let revealedHeight = geometry.size.height * revealProgress
+                let featherHeight = min(76, revealedHeight)
+                let solidHeight = max(0, revealedHeight - featherHeight)
 
                 LinearGradient(
                     gradient: Gradient(colors: VinylPalette.stops),
@@ -49,11 +50,11 @@ struct WelcomeView: View {
 
                         Rectangle()
                             .fill(Color.black)
-                            .frame(height: revealedHeight)
+                            .frame(height: solidHeight)
                     }
                     .frame(width: geometry.size.width)
                     .frame(
-                        height: featherHeight + revealedHeight,
+                        height: revealedHeight,
                         alignment: .bottom
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
