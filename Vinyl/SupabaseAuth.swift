@@ -129,7 +129,7 @@ final class SupabaseAuth: ObservableObject {
                 expiresAt: Date().addingTimeInterval(payload.expires_in ?? 3600),
                 email: payload.user?.email ?? credentials.email,
                 userID: payload.user?.id ?? credentials.userID,
-                avatarURL: await fetchCarbyneAvatar(userID: payload.user?.id ?? credentials.userID, accessToken: access)
+                avatarURL: await fetchCarbyneAvatar(userID: payload.user?.id ?? credentials.userID, accessToken: access) ?? credentials.avatarURL
             ))
         } catch {
             deleteSavedSession()
