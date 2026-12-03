@@ -28,9 +28,7 @@ struct WelcomeView: View {
                     .transition(.move(edge: .trailing))
             } else if let screen = activeScreen {
                 AuthEntryView(mode: screen) {
-                    withAnimation(.easeInOut(duration: 0.28)) {
-                        activeScreen = nil
-                    }
+                    activeScreen = nil
                 }
                 .environmentObject(auth)
                 .preferredColorScheme(.dark)
@@ -114,7 +112,7 @@ struct WelcomeView: View {
 
                         HStack(spacing: 10) {
                             Button {
-                                withAnimation(.easeInOut(duration: 0.28)) { activeScreen = .signUp }
+                                activeScreen = .signUp
                             } label: {
                                 Text("Sign up")
                                     .font(.custom("PlusJakartaSans-SemiBold", size: 15))
@@ -127,7 +125,7 @@ struct WelcomeView: View {
                             .buttonStyle(.plain)
 
                             Button {
-                                withAnimation(.easeInOut(duration: 0.28)) { activeScreen = .logIn }
+                                activeScreen = .logIn
                             } label: {
                                 Text("Log In")
                                     .font(.custom("PlusJakartaSans-SemiBold", size: 15))
@@ -295,42 +293,120 @@ private struct AuthEntryView: View {
 }
 
 private struct SignedInView: View {
-    private let tabs: [(title: String, symbol: String)] = [
-        ("Home", "house"),
-        ("Search", "magnifyingglass"),
-        ("Library", "music.note.list"),
-        ("Create", "plus")
-    ]
+    @EnvironmentObject private var auth: SupabaseAuth
+    @State private var selectedTab = 0
+    @State private var showingSettings = false
+
+    private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        TabView(selection: $selectedTab) {
+            tabRoot
+                .tabItem { Label("Home", systemImage: "house") }
+                .tag(0)
 
-            HStack(spacing: 0) {
-                ForEach(tabs.indices, id: \.self) { index in
-                    let tab = tabs[index]
-                    Button {} label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: tab.symbol)
-                                .font(.system(size: 20, weight: .regular))
-                                .frame(height: 23)
-                            Text(tab.title)
-                                .font(.custom("PlusJakartaSans-Medium", size: 11))
-                        }
-                        .foregroundColor(.white.opacity(0.78))
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
+            tabRoot
+                .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                .tag(1)
+
+            tabRoot
+                .tabItem { Label("Library", systemImage: "music.note.list") }
+                .tag(2)
+
+            tabRoot
+                .tabItem { Label("Create", systemImage: "plus") }
+                .tag(3)
+        }
+        .tint(.white)
+        .background(background.ignoresSafeArea())
+        .sheet(isPresented: $showingSettings) {
+            SettingsPlaceholderView()
+                .preferredColorScheme(.dark)
+        }
+        .onAppear {
+            let appearance = UITabBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = UIColor(red: 0.08, green: 0.06, blue: 0.12, alpha: 1)
+            UITabBar.appearance().standardAppearance = appearance
+            UITabBar.appearance().scrollEdgeAppearance = appearance
+        }
+    }
+
+    private var tabRoot: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Menu {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
                     }
-                    .buttonStyle(.plain)
+
+                    Button(role: .destructive) {
+                        Task { await auth.signOut() }
+                    } label: {
+                        Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                } label: {
+                    profileAvatar
+                        .frame(width: 40, height: 40)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 1))
+                        .contentShape(Circle())
                 }
+                .accessibilityLabel("Account menu")
+
+                Spacer()
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 13)
-            .padding(.bottom, 9)
-            .background(Color.white.opacity(0.045))
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+
+            Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea())
-        .statusBarHidden()
+        .background(background.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private var profileAvatar: some View {
+        if let url = auth.avatarURL {
+            AsyncImage(url: url) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                avatarFallback
+            }
+        } else {
+            avatarFallback
+        }
+    }
+
+    private var avatarFallback: some View {
+        Image(systemName: "person.crop.circle.fill")
+            .resizable()
+            .scaledToFit()
+            .foregroundColor(.white.opacity(0.82))
+            .padding(2)
+    }
+}
+
+private struct SettingsPlaceholderView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
+                Text("Settings will be available soon.")
+                    .font(.custom("PlusJakartaSans-Regular", size: 14))
+                    .foregroundColor(.white.opacity(0.65))
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }
