@@ -299,7 +299,7 @@ private struct SignedInView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let sidebarWidth = geometry.size.width * 0.52
+            let sidebarWidth = geometry.size.width * 0.62
 
             ZStack(alignment: .leading) {
                 TabView(selection: $selectedTab) {
@@ -425,6 +425,9 @@ private struct SignedInView: View {
 
     private func openSidebar(sidebarWidth: CGFloat) {
         guard !isSidebarOpen else { return }
+        let haptic = UIImpactFeedbackGenerator(style: .light)
+        haptic.prepare()
+        haptic.impactOccurred()
         withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
             isSidebarOpen = true
         }
