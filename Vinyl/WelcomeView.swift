@@ -509,7 +509,7 @@ private struct AccountSidebarView: View {
                 .padding(.bottom, 28)
         }
         .padding(.horizontal, 18)
-        .frame(width: width, height: .infinity, alignment: .topLeading)
+        .frame(width: width, maxHeight: .infinity, alignment: .topLeading)
         .background(background.ignoresSafeArea())
     }
 
@@ -537,7 +537,7 @@ private struct AccountSidebarView: View {
 
 private struct SidebarDetailView: View {
     let page: SidebarPage
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationView {
