@@ -307,7 +307,8 @@ private struct SignedInView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 0) {
-                ForEach(tabs, id: \.title) { tab in
+                ForEach(tabs.indices, id: \.self) { index in
+                    let tab = tabs[index]
                     Button {} label: {
                         VStack(spacing: 6) {
                             Image(systemName: tab.symbol)
