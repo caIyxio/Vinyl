@@ -321,6 +321,7 @@ private struct SignedInView: View {
                 .preferredColorScheme(.dark)
         }
         .onAppear {
+            UITabBar.appearance().isTranslucent = false
             let appearance = UITabBarAppearance()
             appearance.configureWithOpaqueBackground()
             appearance.backgroundColor = UIColor(red: 0.08, green: 0.06, blue: 0.12, alpha: 1)
