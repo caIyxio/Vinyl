@@ -292,20 +292,18 @@ private struct SignedInView: View {
     @EnvironmentObject private var auth: SupabaseAuth
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
-    @State private var isSidebarOpen = false
-    @GestureState private var sidebarDragTranslation: CGFloat = 0
+    @State private var sidebarProgress: CGFloat = 0
+    @State private var sidebarDragStartProgress: CGFloat = 0
+    @State private var isDraggingSidebar = false
     @State private var activeSidebarPage: SidebarPage?
+
+    private var isSidebarOpen: Bool { sidebarProgress > 0.5 }
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
         GeometryReader { geometry in
             let sidebarWidth = geometry.size.width * 0.70
-            let dragProgress = isSidebarOpen
-                ? 1 + min(0, sidebarDragTranslation / sidebarWidth)
-                : max(0, sidebarDragTranslation / sidebarWidth)
-            let sidebarProgress = min(max(dragProgress, 0), 1)
-
             ZStack(alignment: .leading) {
                 TabView(selection: $selectedTab) {
                     tabRoot(sidebarWidth: sidebarWidth)
@@ -330,12 +328,10 @@ private struct SignedInView: View {
                 .ignoresSafeArea()
                 .background(background.ignoresSafeArea())
                 .offset(x: sidebarWidth * 0.42 * sidebarProgress)
-                .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
                 .overlay {
                     Color.black
                         .opacity(0.38 * sidebarProgress)
                         .allowsHitTesting(false)
-                        .animation(.easeInOut(duration: 0.30), value: isSidebarOpen)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -345,14 +341,25 @@ private struct SignedInView: View {
                 }
                 .gesture(
                     DragGesture(minimumDistance: 2)
-                        .updating($sidebarDragTranslation) { value, state, _ in
-                            state = value.translation.width
+                        .onChanged { value in
+                            if !isDraggingSidebar {
+                                isDraggingSidebar = true
+                                sidebarDragStartProgress = sidebarProgress
+                            }
+                            sidebarProgress = min(max(
+                                sidebarDragStartProgress + value.translation.width / sidebarWidth,
+                                0
+                            ), 1)
                         }
                         .onEnded { value in
-                            if value.translation.width < -55 && isSidebarOpen {
-                                closeSidebar()
-                            } else if value.translation.width > 65 && !isSidebarOpen {
-                                openSidebar(sidebarWidth: sidebarWidth)
+                            isDraggingSidebar = false
+                            let projectedProgress = min(max(
+                                sidebarDragStartProgress + value.predictedEndTranslation.width / sidebarWidth,
+                                0
+                            ), 1)
+                            let shouldOpen = projectedProgress > 0.5
+                            withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
+                                sidebarProgress = shouldOpen ? 1 : 0
                             }
                         }
                 )
@@ -371,7 +378,6 @@ private struct SignedInView: View {
                 )
                 .frame(width: sidebarWidth, height: geometry.size.height)
                 .offset(x: -sidebarWidth * (1 - sidebarProgress))
-                .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
                 .zIndex(2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -442,14 +448,14 @@ private struct SignedInView: View {
         haptic.prepare()
         haptic.impactOccurred()
         withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
-            isSidebarOpen = true
+            sidebarProgress = 1
         }
     }
 
     private func closeSidebar() {
         guard isSidebarOpen else { return }
         withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
-            isSidebarOpen = false
+            sidebarProgress = 0
         }
     }
 
