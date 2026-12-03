@@ -320,9 +320,9 @@ private struct SignedInView: View {
                         .tag(3)
                 }
                 .tint(.white)
-                .ignoresSafeArea()
                 .padding(.top, geometry.safeAreaInsets.top)
                 .padding(.bottom, geometry.safeAreaInsets.bottom)
+                .ignoresSafeArea()
                 .background(background.ignoresSafeArea())
                 .offset(x: isSidebarOpen ? sidebarWidth * 0.42 : 0)
                 .animation(.spring(response: 0.48, dampingFraction: 0.90), value: isSidebarOpen)
