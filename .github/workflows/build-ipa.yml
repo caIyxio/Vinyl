@@ -1,4 +1,5 @@
 name: Build unsigned IPA
+# Builds the main app together with the Live Activity extension.
 
 on:
   push:
