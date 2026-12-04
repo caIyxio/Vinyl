@@ -323,9 +323,6 @@ private struct SignedInView: View {
                         .tag(3)
                 }
                 .tint(.white)
-                .padding(.top, geometry.safeAreaInsets.top)
-                .padding(.bottom, geometry.safeAreaInsets.bottom)
-                .ignoresSafeArea()
                 .background(background.ignoresSafeArea())
                 .offset(x: sidebarWidth * 0.42 * sidebarProgress)
                 .overlay {
@@ -398,7 +395,6 @@ private struct SignedInView: View {
                     .preferredColorScheme(.dark)
             }
         }
-        .ignoresSafeArea()
         .background(background.ignoresSafeArea())
         .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
         .onAppear {
