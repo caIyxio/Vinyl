@@ -35,7 +35,7 @@ enum VinylPlaybackActivity {
 
     static func end() async {
         for activity in Activity<VinylPlaybackAttributes>.activities {
-            await activity.end(nil, dismissalPolicy: .immediate)
+            await activity.end(using: nil, dismissalPolicy: .immediate)
         }
     }
 }
