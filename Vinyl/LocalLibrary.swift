@@ -80,6 +80,7 @@ private final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerD
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var songs: [LocalSong] = []
     @Published var errorMessage: String?
+    @Published var isExpanded = false
 
     private var audioPlayer: AVAudioPlayer?
     private var currentIndex: Int = 0
@@ -141,6 +142,7 @@ private final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerD
         audioPlayer = nil
         isPlaying = false
         currentSong = nil
+        isExpanded = false
         currentTime = 0
         duration = 0
         progressTimer?.cancel()
@@ -266,59 +268,104 @@ struct LocalLibraryHomeView: View {
     let safeAreaTop: CGFloat
     @StateObject private var library = LocalMusicLibrary()
     @StateObject private var player = LocalAudioPlayer()
-    @State private var showingPlayer = false
-
+    @Namespace private var artworkNamespace
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                background.ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Your library")
-                                .font(.custom("PlusJakartaSans-Bold", size: 29))
-                                .foregroundColor(.white)
-                            Text("Your music, kept on this device.")
-                                .font(.custom("PlusJakartaSans-Regular", size: 13))
-                                .foregroundColor(.white.opacity(0.56))
-                        }
-
-                        NavigationLink(destination: YourVinylPlaylistView(library: library, player: player)) {
-                            HStack(spacing: 15) {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text("Your Vinyl")
-                                        .font(.custom("PlusJakartaSans-SemiBold", size: 17))
-                                        .foregroundColor(.white)
-                                    Text("\(library.songs.count) songs · On this device")
-                                        .font(.custom("PlusJakartaSans-Regular", size: 12))
-                                        .foregroundColor(.white.opacity(0.55))
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.4))
+        ZStack(alignment: .bottom) {
+            NavigationView {
+                ZStack {
+                    background.ignoresSafeArea()
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 22) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Your library").font(.custom("PlusJakartaSans-Bold", size: 29)).foregroundColor(.white)
+                                Text("Your music, kept on this device.").font(.custom("PlusJakartaSans-Regular", size: 13)).foregroundColor(.white.opacity(0.56))
                             }
-                            .padding(18)
-                            .background(.white.opacity(0.065))
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            NavigationLink(destination: YourVinylPlaylistView(library: library, player: player)) {
+                                HStack(spacing: 15) {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text("Your Vinyl").font(.custom("PlusJakartaSans-SemiBold", size: 17)).foregroundColor(.white)
+                                        Text("\(library.songs.count) songs · On this device").font(.custom("PlusJakartaSans-Regular", size: 12)).foregroundColor(.white.opacity(0.55))
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.4))
+                                }
+                                .padding(18).background(.white.opacity(0.065))
+                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 20)
+                        .padding(.top, safeAreaTop + 10)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, safeAreaTop + 10)
                 }
+                .navigationBarHidden(true)
             }
-.navigationBarHidden(true)
+            .navigationViewStyle(StackNavigationViewStyle())
+
+            if let song = player.currentSong, !player.isExpanded {
+                MiniVinylPlayer(song: song, isPlaying: player.isPlaying, artworkNamespace: artworkNamespace,
+                                expand: { withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) { player.isExpanded = true } },
+                                toggle: { player.togglePlayback() })
+                    .padding(.horizontal, 14).padding(.bottom, 7)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(2)
+            }
+            if player.isExpanded {
+                VinylPlayerView(player: player, artworkNamespace: artworkNamespace)
+                    .zIndex(3)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.96, anchor: .bottom).combined(with: .opacity),
+                        removal: .scale(scale: 0.96, anchor: .bottom).combined(with: .opacity)
+                    ))
+            }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
+        .animation(.spring(response: 0.48, dampingFraction: 0.88), value: player.isExpanded)
         .onAppear { library.refresh() }
-        .sheet(isPresented: $showingPlayer) {
-            VinylPlayerView(player: player)
-                .preferredColorScheme(.dark)
-        }
         .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
+    }
+}
+
+private struct MiniVinylPlayer: View {
+    let song: LocalSong
+    let isPlaying: Bool
+    let artworkNamespace: Namespace.ID
+    let expand: () -> Void
+    let toggle: () -> Void
+    var body: some View {
+        HStack(spacing: 11) {
+            Button(action: expand) {
+                artwork.frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }.buttonStyle(.plain)
+            Button(action: expand) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(song.title).font(.custom("PlusJakartaSans-SemiBold", size: 12)).foregroundColor(.white).lineLimit(1)
+                    Text(song.artist).font(.custom("PlusJakartaSans-Regular", size: 10)).foregroundColor(.white.opacity(0.58)).lineLimit(1)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Button(action: toggle) {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 17, weight: .semibold)).foregroundColor(.white)
+                    .frame(width: 42, height: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+        .padding(8)
+        .background(Color(red: 0.13, green: 0.10, blue: 0.19))
+        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08), lineWidth: 1))
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+    }
+    @ViewBuilder private var artwork: some View {
+        if let image = song.artwork {
+            Image(uiImage: image).resizable().scaledToFill()
+                .matchedGeometryEffect(id: "vinyl-player-artwork", in: artworkNamespace)
+        } else {
+            RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.08))
+                .overlay { Image(systemName: "waveform").foregroundColor(.white.opacity(0.5)) }
+                .matchedGeometryEffect(id: "vinyl-player-artwork", in: artworkNamespace)
+        }
     }
 }
 
@@ -326,7 +373,6 @@ private struct YourVinylPlaylistView: View {
     @ObservedObject var library: LocalMusicLibrary
     @ObservedObject var player: LocalAudioPlayer
     @State private var showingImporter = false
-    @State private var showingPlayer = false
     @State private var importError: String?
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
@@ -397,7 +443,7 @@ private struct YourVinylPlaylistView: View {
                             ForEach(library.songs) { song in
                                 Button {
                                     player.play(song, from: library.songs)
-                                    showingPlayer = true
+                                    withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) { player.isExpanded = true }
                                 } label: {
                                     HStack(spacing: 13) {
                                         Group {
@@ -481,16 +527,12 @@ private struct YourVinylPlaylistView: View {
             }
         }
         .onAppear { library.refresh() }
-        .sheet(isPresented: $showingPlayer) {
-            VinylPlayerView(player: player)
-                .preferredColorScheme(.dark)
-        }
     }
 }
 
 private struct VinylPlayerView: View {
     @ObservedObject var player: LocalAudioPlayer
-    @Environment(\.dismiss) private var dismiss
+    let artworkNamespace: Namespace.ID
     @State private var sliderValue: Double = 0
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
@@ -500,9 +542,12 @@ private struct VinylPlayerView: View {
             background.ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack {
-                    Button("Done") { dismiss() }
-                        .font(.custom("PlusJakartaSans-SemiBold", size: 13))
-                        .foregroundColor(.white.opacity(0.8))
+                    Button {
+                        withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) { player.isExpanded = false }
+                    } label: {
+                        Image(systemName: "chevron.down").font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.85)).frame(width: 40, height: 40)
+                    }.buttonStyle(.plain)
                     Spacer()
                     Text("NOW PLAYING")
                         .font(.custom("PlusJakartaSans-SemiBold", size: 10))
@@ -511,7 +556,7 @@ private struct VinylPlayerView: View {
                     Spacer()
                     Button {
                         player.stop()
-                        dismiss()
+                        player.isExpanded = false
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 12, weight: .semibold))
@@ -539,6 +584,7 @@ private struct VinylPlayerView: View {
                 }
                 .frame(maxWidth: 300)
                 .aspectRatio(1, contentMode: .fit)
+                .matchedGeometryEffect(id: "vinyl-player-artwork", in: artworkNamespace)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
                 Spacer(minLength: 28)
@@ -607,6 +653,9 @@ private struct VinylPlayerView: View {
             .padding(.top, 20)
             .padding(.bottom, 22)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(background.ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: .all)
         .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
             sliderValue = player.currentTime
         }
