@@ -3,7 +3,8 @@ import UIKit
 import AVFoundation
 import UniformTypeIdentifiers
 
-// Imported audio is copied into the app sandbox; playback controls are added with the player UI.\nprivate struct LocalSong: Identifiable {
+// Imported audio is copied into the app sandbox; playback controls are added with the player UI.
+private struct LocalSong: Identifiable {
     let id: String
     let url: URL
     let title: String
