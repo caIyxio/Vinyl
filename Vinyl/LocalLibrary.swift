@@ -592,7 +592,7 @@ private struct VinylPlayerView: View {
     }
 
     private func landscapeLayout(size: CGSize) -> some View {
-        HStack(alignment: .top, spacing: 22) {
+        HStack(alignment: .center, spacing: 38) {
             artworkView
                 .frame(width: min(size.height * 0.46, size.width * 0.25),
                        height: min(size.height * 0.46, size.width * 0.25))
@@ -603,19 +603,20 @@ private struct VinylPlayerView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 playbackProgress(compact: true)
-                    .padding(.top, 2)
-
-                landscapePlaybackControls
+                    .frame(maxWidth: 420, alignment: .leading)
                     .padding(.top, 5)
 
+                landscapePlaybackControls
+                    .padding(.top, 8)
+
                 errorLabel
-                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: 560, alignment: .leading)
         }
+        .frame(maxWidth: 1120)
         .padding(.horizontal, max(size.width * 0.07, 28))
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 28)
@@ -712,7 +713,7 @@ private struct VinylPlayerView: View {
             HStack {
                 Text(timeString(player.currentTime))
                 Spacer()
-                Text("-\\(timeString(max(player.duration - player.currentTime, 0)))")
+                Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
             }
             .font(.custom("PlusJakartaSans-Regular", size: compact ? 7 : 10))
             .foregroundColor(.white.opacity(0.45))
