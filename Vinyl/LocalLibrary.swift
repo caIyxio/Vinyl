@@ -1006,6 +1006,7 @@ private struct VinylPlayerView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                                                 .scaleEffect(index == active ? 1 : 0.86, anchor: .leading)
                                 .opacity(index == active ? 1 : (index < active ? 0.34 : 0.48))
+                                .blur(radius: index == active ? 0 : 3.5)
                                 .animation(.easeInOut(duration: 0.42), value: active)
                         }
                         .buttonStyle(.plain)
