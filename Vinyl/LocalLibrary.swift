@@ -81,9 +81,7 @@ struct LocalLibraryHomeView: View {
                                 .font(.custom("PlusJakartaSans-Regular", size: 13))
                                 .foregroundColor(.white.opacity(0.56))
                         }
-                        Button {
-                        } label: {
-                            NavigationLink(destination: YourVinylPlaylistView(library: library)) {
+                        NavigationLink(destination: YourVinylPlaylistView(library: library)) {
                                 HStack(spacing: 15) {
                                     ZStack {
                                         RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -112,9 +110,8 @@ struct LocalLibraryHomeView: View {
                                 .padding(14)
                                 .background(.white.opacity(0.065))
                                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
                         }
+                        .buttonStyle(.plain)
                     }
                     .padding(20)
                 }
