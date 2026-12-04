@@ -633,8 +633,8 @@ private struct VinylPlayerView: View {
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                        .blur(radius: 17)
-                        .overlay(Color.black.opacity(0.62))
+                        .blur(radius: 9)
+                        .overlay(Color.black.opacity(0.68))
                         .ignoresSafeArea()
                 }
 
@@ -712,10 +712,12 @@ private struct VinylPlayerView: View {
     }
 
     private func landscapeLayout(size: CGSize) -> some View {
-        HStack(alignment: .center, spacing: 38) {
+        HStack(alignment: .center, spacing: 30) {
             artworkView
-                .frame(width: min(size.height * (player.lyricsLoaded ? 0.54 : 0.46), size.width * (player.lyricsLoaded ? 0.29 : 0.25)),
-                       height: min(size.height * (player.lyricsLoaded ? 0.54 : 0.46), size.width * (player.lyricsLoaded ? 0.29 : 0.25)))
+                .frame(
+                    width: min(size.height * 0.68, size.width * 0.34),
+                    height: min(size.height * 0.68, size.width * 0.34)
+                )
                 .aspectRatio(1, contentMode: .fit)
 
             VStack(alignment: .leading, spacing: 0) {
@@ -723,20 +725,25 @@ private struct VinylPlayerView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if player.lyricsLoaded {
-                    lyricOverlay(landscape: true).frame(maxWidth: 500, maxHeight: 158, alignment: .leading).padding(.top, 12)
-                } else {
-                    playbackProgress(compact: true).frame(maxWidth: 420, alignment: .leading).padding(.top, 5)
+                    lyricOverlay(landscape: true)
+                        .frame(maxWidth: .infinity, maxHeight: 112, alignment: .leading)
+                        .padding(.top, 10)
                 }
 
+                playbackProgress(compact: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, player.lyricsLoaded ? 8 : 12)
+
                 landscapePlaybackControls(large: player.lyricsLoaded)
-                    .padding(.top, player.lyricsLoaded ? 14 : 8)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 12)
 
                 errorLabel
             }
-            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: 520, alignment: .leading)
         }
         .frame(maxWidth: 1120)
-        .padding(.horizontal, max(size.width * 0.07, 28))
+        .padding(.horizontal, max(size.width * 0.065, 24))
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .contentShape(Rectangle())
@@ -830,14 +837,14 @@ private struct VinylPlayerView: View {
             )
             .tint(.white)
             .controlSize(compact ? .mini : .regular)
-            .frame(height: compact ? 18 : nil)
+            .frame(height: compact ? 24 : nil)
 
             HStack {
                 Text(timeString(player.currentTime))
                 Spacer()
                 Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
             }
-            .font(.custom("PlusJakartaSans-Regular", size: compact ? 7 : 10))
+            .font(.custom("PlusJakartaSans-Regular", size: compact ? 9 : 10))
             .foregroundColor(.white.opacity(0.45))
         }
         .padding(.top, compact ? 1 : 12)
