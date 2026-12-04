@@ -660,9 +660,22 @@ private struct VinylPlayerView: View {
 
             Spacer(minLength: 12)
 
-            ZStack {
+            ZStack(alignment: .bottomLeading) {
                 artworkView
+
                 if player.lyricsLoaded {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.58)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 132)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
                     portraitLyricOverlay
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -838,6 +851,7 @@ private struct VinylPlayerView: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .blur(radius: index == active || active < 0 ? 0 : 4)
+                    .scaleEffect(index == active || active < 0 ? 1 : 0.88, anchor: .leading)
                     .opacity(index == active || active < 0 ? 1 : 0.62)
                     .animation(.easeInOut(duration: 0.48), value: active)
             }
@@ -845,10 +859,6 @@ private struct VinylPlayerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(
-            LinearGradient(colors: [.clear, .black.opacity(0.42)], startPoint: .top, endPoint: .bottom)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        )
         .allowsHitTesting(false)
     }
 
@@ -865,6 +875,8 @@ private struct VinylPlayerView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .blur(radius: index == active ? 0 : 2.5)
+                            .scaleEffect(index == active ? 1 : 0.86, anchor: .leading)
+                            .opacity(index == active ? 1 : (index < active ? 0.34 : 0.48))
                             .animation(.easeInOut(duration: 0.42), value: active)
                             .id(index)
                     }
