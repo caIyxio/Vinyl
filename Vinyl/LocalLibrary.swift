@@ -522,10 +522,13 @@ private struct VinylPlayerView: View {
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
-        ZStack {
-            background.ignoresSafeArea()
-            if let artwork = player.currentSong?.artwork {
-                GeometryReader { geometry in
+        GeometryReader { geometry in
+            let isLandscape = geometry.size.width > geometry.size.height
+
+            ZStack {
+                background.ignoresSafeArea()
+
+                if let artwork = player.currentSong?.artwork {
                     Image(uiImage: artwork)
                         .resizable()
                         .scaledToFill()
@@ -533,129 +536,205 @@ private struct VinylPlayerView: View {
                         .clipped()
                         .blur(radius: 17)
                         .overlay(Color.black.opacity(0.62))
+                        .ignoresSafeArea()
                 }
-                .ignoresSafeArea()
+
+                if isLandscape {
+                    landscapeLayout(size: geometry.size)
+                } else {
+                    portraitLayout
+                }
             }
-            VStack(spacing: 0) {
-                HStack {
-                    Button {
-                        withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) { player.isExpanded = false }
-                    } label: {
-                        Image(systemName: "chevron.down").font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.85)).frame(width: 40, height: 40)
-                    }.buttonStyle(.plain)
-                    Spacer()
-                    Spacer()
-                    Button {
-                        player.stop()
-                        player.isExpanded = false
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
-                    }
-                }
-                .overlay(alignment: .center) {
-                    Text("Now playing")
-                        .font(.custom("PlusJakartaSans-SemiBold", size: 12))
-                        .foregroundColor(.white.opacity(0.58))
-                        .allowsHitTesting(false)
-                }
-                .padding(.bottom, 30)
-
-                Spacer(minLength: 12)
-
-                Group {
-                    if let artwork = player.currentSong?.artwork {
-                        Image(uiImage: artwork)
-                            .resizable()
-                            .scaledToFit()
-                    } else {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(.white.opacity(0.07))
-                            .overlay {
-                                Image(systemName: "waveform")
-                                    .font(.system(size: 58, weight: .light))
-                                    .foregroundColor(.white.opacity(0.42))
-                            }
-                    }
-                }
-                .frame(maxWidth: 300)
-                .aspectRatio(1, contentMode: .fit)
-                .matchedGeometryEffect(id: "vinyl-player-artwork", in: artworkNamespace)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-
-                Spacer(minLength: 28)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(player.currentSong?.title ?? "Nothing playing")
-                        .font(.custom("PlusJakartaSans-Bold", size: 22))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                    Text(player.currentSong?.artist ?? "Choose a song from Your Vinyl")
-                        .font(.custom("PlusJakartaSans-Regular", size: 14))
-                        .foregroundColor(.white.opacity(0.58))
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Slider(
-                    value: Binding(
-                        get: { min(player.currentTime, max(player.duration, 0)) },
-                        set: { player.seek(to: $0) }
-                    ),
-                    in: 0...max(player.duration, 1)
-                )
-                .tint(.white)
-                .padding(.top, 18)
-
-                HStack {
-                    Text(timeString(player.currentTime))
-                    Spacer()
-                    Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
-                }
-                .font(.custom("PlusJakartaSans-Regular", size: 10))
-                .foregroundColor(.white.opacity(0.45))
-
-                HStack(spacing: 42) {
-                    Button { player.playPrevious() } label: {
-                        Image(systemName: "backward.end.fill")
-                            .font(.system(size: 23))
-                    }
-                    Button { player.togglePlayback() } label: {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 25, weight: .semibold))
-                            .foregroundColor(background)
-                            .frame(width: 66, height: 66)
-                            .background(Color.white, in: Circle())
-                    }
-                    Button { player.playNext() } label: {
-                        Image(systemName: "forward.end.fill")
-                            .font(.system(size: 23))
-                    }
-                }
-                .foregroundColor(.white)
-                .padding(.top, 28)
-
-                if let error = player.errorMessage {
-                    Text(error)
-                        .font(.custom("PlusJakartaSans-Regular", size: 11))
-                        .foregroundColor(.red.opacity(0.9))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 16)
-                }
-
-                Spacer(minLength: 24)
-            }
-            .padding(.horizontal, 26)
-            .padding(.top, max(safeAreaTop, 58) + 4)
-            .padding(.bottom, 22)
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .background(background.ignoresSafeArea())
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(background.ignoresSafeArea())
         .ignoresSafeArea(.container, edges: .all)
         .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
             sliderValue = player.currentTime
+        }
+    }
+
+    private var portraitLayout: some View {
+        VStack(spacing: 0) {
+            playerHeader
+                .padding(.bottom, 30)
+
+            Spacer(minLength: 12)
+
+            artworkView
+                .frame(maxWidth: 300)
+                .aspectRatio(1, contentMode: .fit)
+
+            Spacer(minLength: 28)
+
+            trackInformation
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            playbackProgress
+
+            playbackControls
+                .padding(.top, 28)
+
+            errorLabel
+
+            Spacer(minLength: 24)
+        }
+        .padding(.horizontal, 26)
+        .padding(.top, max(safeAreaTop, 58) + 4)
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func landscapeLayout(size: CGSize) -> some View {
+        HStack(spacing: 34) {
+            artworkView
+                .frame(width: min(size.height * 0.62, size.width * 0.34),
+                       height: min(size.height * 0.62, size.width * 0.34))
+                .aspectRatio(1, contentMode: .fit)
+
+            VStack(alignment: .leading, spacing: 0) {
+                playerHeader
+                    .padding(.bottom, 18)
+
+                trackInformation
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                playbackProgress
+                    .padding(.top, 8)
+
+                playbackControls
+                    .padding(.top, 14)
+
+                errorLabel
+
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        }
+        .padding(.horizontal, max(size.width * 0.055, 30))
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var playerHeader: some View {
+        HStack {
+            Button {
+                withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) { player.isExpanded = false }
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.85))
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            Text("Now playing")
+                .font(.custom("PlusJakartaSans-SemiBold", size: 12))
+                .foregroundColor(.white.opacity(0.58))
+
+            Spacer()
+
+            Button {
+                player.stop()
+                player.isExpanded = false
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.7))
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var artworkView: some View {
+        Group {
+            if let artwork = player.currentSong?.artwork {
+                Image(uiImage: artwork)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(.white.opacity(0.07))
+                    .overlay {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 58, weight: .light))
+                            .foregroundColor(.white.opacity(0.42))
+                    }
+            }
+        }
+        .matchedGeometryEffect(id: "vinyl-player-artwork", in: artworkNamespace)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var trackInformation: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(player.currentSong?.title ?? "Nothing playing")
+                .font(.custom("PlusJakartaSans-Bold", size: 22))
+                .foregroundColor(.white)
+                .lineLimit(1)
+            Text(player.currentSong?.artist ?? "Choose a song from Your Vinyl")
+                .font(.custom("PlusJakartaSans-Regular", size: 14))
+                .foregroundColor(.white.opacity(0.58))
+                .lineLimit(1)
+        }
+    }
+
+    private var playbackProgress: some View {
+        VStack(spacing: 4) {
+            Slider(
+                value: Binding(
+                    get: { min(player.currentTime, max(player.duration, 0)) },
+                    set: { player.seek(to: $0) }
+                ),
+                in: 0...max(player.duration, 1)
+            )
+            .tint(.white)
+
+            HStack {
+                Text(timeString(player.currentTime))
+                Spacer()
+                Text("-\\(timeString(max(player.duration - player.currentTime, 0)))")
+            }
+            .font(.custom("PlusJakartaSans-Regular", size: 10))
+            .foregroundColor(.white.opacity(0.45))
+        }
+        .padding(.top, 12)
+    }
+
+    private var playbackControls: some View {
+        HStack(spacing: 42) {
+            Button { player.playPrevious() } label: {
+                Image(systemName: "backward.end.fill")
+                    .font(.system(size: 23))
+            }
+            Button { player.togglePlayback() } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 25, weight: .semibold))
+                    .foregroundColor(background)
+                    .frame(width: 66, height: 66)
+                    .background(Color.white, in: Circle())
+            }
+            Button { player.playNext() } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.system(size: 23))
+            }
+        }
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var errorLabel: some View {
+        if let error = player.errorMessage {
+            Text(error)
+                .font(.custom("PlusJakartaSans-Regular", size: 11))
+                .foregroundColor(.red.opacity(0.9))
+                .multilineTextAlignment(.center)
+                .padding(.top, 12)
         }
     }
 
