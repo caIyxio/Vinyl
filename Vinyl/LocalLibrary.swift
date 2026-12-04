@@ -118,11 +118,11 @@ private enum LRCLIBService {
         (normalize(r.trackName) == normalize(s.title) ? 4 : 0) + (normalize(r.artistName) == normalize(s.artist) ? 4 : 0) + ((s.album != nil && normalize(r.albumName ?? "") == normalize(s.album ?? "")) ? 2 : 0) + (r.syncedLyrics == nil ? 0 : 1)
     }
     private static func normalize(_ value: String) -> String {
-        let cleaned = value.lowercased().replacingOccurrences(of: #"\\s*\\((slowed|reverb|slowed \\+ reverb|nightcore|speed up)[^)]*\\)"#, with: "", options: .regularExpression)
+        let cleaned = value.lowercased().replacingOccurrences(of: #"\s*\((slowed|reverb|slowed \+ reverb|nightcore|speed up)[^)]*\)"#, with: "", options: .regularExpression)
         return cleaned.replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
     }
     private static func parse(_ value: String) -> [VinylLyricLine] {
-        let pattern = #"\\[(\\d{1,2}):(\\d{2}(?:\\.\\d{1,3})?)\\]\\s*(.*)"#
+        let pattern = #"\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\]\s*(.*)"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         var result: [VinylLyricLine] = []
         for line in value.components(separatedBy: .newlines) {
