@@ -5,6 +5,14 @@
   objectVersion = 56;
   objects = {
 
+/* Begin PBXContainerItemProxy section */
+    B10000000000000000000001 /* Container proxy for VinylLiveActivityExtension */ = {isa = PBXContainerItemProxy; containerPortal = A60000000000000000000001; proxyType = 1; remoteGlobalIDString = A50000000000000000000002; remoteInfo = VinylLiveActivityExtension; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+    B20000000000000000000001 /* VinylLiveActivityExtension dependency */ = {isa = PBXTargetDependency; target = A50000000000000000000002; targetProxy = B10000000000000000000001; };
+/* End PBXTargetDependency section */
+
 /* Begin PBXBuildFile section */
     A10000000000000000000001 /* VinylApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001; };
     A10000000000000000000002 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002; };
@@ -70,8 +78,7 @@
     A40000000000000000000004 /* VinylLiveActivity */ = { isa = PBXGroup; children = (A20000000000000000000012 /* VinylLiveActivity.swift */, ); path = VinylLiveActivity; sourceTree = "<group>"; };
     A40000000000000000000003 /* Products */ = {
       isa = PBXGroup;
-      children = (A20000000000000000000008 /* Vinyl.app */, );
-        A20000000000000000000013 /* VinylLiveActivityExtension.appex */, );
+      children = (A20000000000000000000008 /* Vinyl.app */, A20000000000000000000013 /* VinylLiveActivityExtension.appex */, );
       name = Products;
       sourceTree = "<group>";
     };
@@ -94,7 +101,7 @@
       buildConfigurationList = A80000000000000000000002;
       buildPhases = (A30000000000000000000002 /* Sources */, A30000000000000000000001 /* Frameworks */, A30000000000000000000003 /* Resources */, A30000000000000000000006 /* Embed App Extensions */, );
       buildRules = ();
-      dependencies = ();
+      dependencies = (B20000000000000000000001 /* VinylLiveActivityExtension dependency */, );
       name = Vinyl;
       productName = Vinyl;
       productReference = A20000000000000000000008;
