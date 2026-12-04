@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AVFoundation
 import UniformTypeIdentifiers
 
@@ -86,8 +87,8 @@ struct LocalLibraryHomeView: View {
                                     ZStack {
                                         RoundedRectangle(cornerRadius: 15, style: .continuous)
                                             .fill(LinearGradient(colors: [
-                                                Color(red: 43/255, green: 27/255, blue: 74/255),
-                                                Color(red: 232/255, green: 85/255, blue: 74/255)
+                                                Color(red: 43.0 / 255.0, green: 27.0 / 255.0, blue: 74.0 / 255.0),
+                                                Color(red: 232.0 / 255.0, green: 85.0 / 255.0, blue: 74.0 / 255.0)
                                             ], startPoint: .topLeading, endPoint: .bottomTrailing))
                                         Image(systemName: "music.note")
                                             .font(.system(size: 25, weight: .medium))
