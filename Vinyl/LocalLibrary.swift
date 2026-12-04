@@ -592,7 +592,7 @@ private struct VinylPlayerView: View {
     }
 
     private func landscapeLayout(size: CGSize) -> some View {
-        HStack(spacing: 22) {
+        HStack(alignment: .top, spacing: 22) {
             artworkView
                 .frame(width: min(size.height * 0.46, size.width * 0.25),
                        height: min(size.height * 0.46, size.width * 0.25))
@@ -603,17 +603,19 @@ private struct VinylPlayerView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 playbackProgress(compact: true)
-                    .padding(.top, 3)
+                    .padding(.top, 2)
+
+                landscapePlaybackControls
+                    .padding(.top, 5)
 
                 errorLabel
-
                 Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, max(size.width * 0.07, 28))
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 28)
@@ -695,7 +697,7 @@ private struct VinylPlayerView: View {
     }
 
     private func playbackProgress(compact: Bool) -> some View {
-        VStack(spacing: compact ? 2 : 4) {
+        VStack(spacing: compact ? 0 : 4) {
             Slider(
                 value: Binding(
                     get: { min(player.currentTime, max(player.duration, 0)) },
@@ -705,16 +707,43 @@ private struct VinylPlayerView: View {
             )
             .tint(.white)
             .controlSize(compact ? .mini : .regular)
+            .frame(height: compact ? 18 : nil)
 
             HStack {
                 Text(timeString(player.currentTime))
                 Spacer()
-                Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
+                Text("-\\(timeString(max(player.duration - player.currentTime, 0)))")
             }
-            .font(.custom("PlusJakartaSans-Regular", size: compact ? 8 : 10))
+            .font(.custom("PlusJakartaSans-Regular", size: compact ? 7 : 10))
             .foregroundColor(.white.opacity(0.45))
         }
-        .padding(.top, compact ? 4 : 12)
+        .padding(.top, compact ? 1 : 12)
+    }
+
+    private var landscapePlaybackControls: some View {
+        HStack(spacing: 25) {
+            Button { player.playPrevious() } label: {
+                Image(systemName: "backward.end.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            Button { player.togglePlayback() } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(background)
+                    .frame(width: 34, height: 34)
+                    .background(Color.white, in: Circle())
+            }
+            Button { player.playNext() } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+        }
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var playbackControls: some View {
