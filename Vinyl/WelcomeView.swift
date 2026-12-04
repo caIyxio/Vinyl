@@ -404,6 +404,7 @@ private struct SignedInView: View {
                     .preferredColorScheme(.dark)
             }
         }
+        .ignoresSafeArea(.container, edges: .all)
         .background(background.ignoresSafeArea())
         .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
         .onAppear {
@@ -530,6 +531,22 @@ private enum SidebarPage: String, Identifiable {
     }
 }
 
+private struct SidebarRightCorners: Shape {
+    var radius: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let r = min(radius, min(rect.width, rect.height) / 2)
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: 0))
+        path.addLine(to: CGPoint(x: rect.maxX - r, y: 0))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: r), control: CGPoint(x: rect.maxX, y: 0))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: 0, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
 private struct AccountSidebarView: View {
     let width: CGFloat
     let safeAreaInsets: EdgeInsets
@@ -587,7 +604,7 @@ private struct AccountSidebarView: View {
         .padding(.horizontal, 18)
         .frame(minWidth: width, idealWidth: width, maxWidth: width, maxHeight: .infinity, alignment: .topLeading)
         .background(background.ignoresSafeArea())
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(SidebarRightCorners(radius: 24))
     }
 
     private var accountCard: some View {
