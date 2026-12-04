@@ -165,10 +165,15 @@ final class SupabaseAuth: ObservableObject {
         guard let credentials = loadActiveSession() else { return }
 
         if credentials.expiresAt.timeIntervalSinceNow > 60 {
-            email = credentials.email
-            avatarURL = await fetchCarbyneAvatar(userID: credentials.userID, accessToken: credentials.accessToken) ?? credentials.avatarURL
-            activeAccountID = credentials.identityKey
-            isSignedIn = true
+            let latestAvatar = await fetchCarbyneAvatar(userID: credentials.userID, accessToken: credentials.accessToken) ?? credentials.avatarURL
+            save(Credentials(
+                accessToken: credentials.accessToken,
+                refreshToken: credentials.refreshToken,
+                expiresAt: credentials.expiresAt,
+                email: credentials.email,
+                userID: credentials.userID,
+                avatarURL: latestAvatar
+            ))
             await refreshCarbyneProfile()
             return
         }
@@ -283,6 +288,10 @@ final class SupabaseAuth: ObservableObject {
     }
 
     private func save(_ credentials: Credentials) {
+        if activeAccountID != credentials.identityKey {
+            displayName = nil
+            carbyneUsername = nil
+        }
         writeKeychainData(try? JSONEncoder().encode(credentials), account: keychainAccount)
         var accounts = loadSavedAccounts()
         accounts.removeAll { $0.identityKey == credentials.identityKey }
