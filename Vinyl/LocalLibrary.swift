@@ -697,7 +697,7 @@ private struct VinylPlayerView: View {
             HStack {
                 Text(timeString(player.currentTime))
                 Spacer()
-                Text("-\\(timeString(max(player.duration - player.currentTime, 0)))")
+                Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
             }
             .font(.custom("PlusJakartaSans-Regular", size: 10))
             .foregroundColor(.white.opacity(0.45))
