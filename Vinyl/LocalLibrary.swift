@@ -145,6 +145,7 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
     @Published private(set) var lyricsLoaded = false
     @Published var errorMessage: String?
     @Published var isExpanded = false
+    @Published var isShuffling = false
 
     private var audioPlayer: AVAudioPlayer?
     private var currentIndex: Int = 0
@@ -195,7 +196,13 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
 
     func playNext() {
         guard !songs.isEmpty else { return }
-        currentIndex = (currentIndex + 1) % songs.count
+        if isShuffling && songs.count > 1 {
+            var next = currentIndex
+            while next == currentIndex { next = Int.random(in: songs.indices) }
+            currentIndex = next
+        } else {
+            currentIndex = (currentIndex + 1) % songs.count
+        }
         startCurrentSong()
     }
 
@@ -451,6 +458,17 @@ private struct MiniVinylPlayer: View {
     }
 }
 
+private struct AirPlayRouteButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let view = MPVolumeView()
+        view.showsVolumeSlider = false
+        view.showsRouteButton = true
+        view.tintColor = .white
+        return view
+    }
+    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+}
+
 private struct YourVinylPlaylistView: View {
     @ObservedObject var library: LocalMusicLibrary
     @ObservedObject var player: LocalAudioPlayer
@@ -617,6 +635,9 @@ private struct VinylPlayerView: View {
     let artworkNamespace: Namespace.ID
     let safeAreaTop: CGFloat
     @State private var sliderValue: Double = 0
+    @State private var isFavorite = false
+    @State private var showingQueue = false
+    @State private var showingLyrics = true
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
@@ -712,41 +733,135 @@ private struct VinylPlayerView: View {
     }
 
     private func landscapeLayout(size: CGSize) -> some View {
-        HStack(alignment: .center, spacing: 30) {
-            artworkView
-                .frame(
-                    width: min(size.height * 0.68, size.width * 0.34),
-                    height: min(size.height * 0.68, size.width * 0.34)
-                )
-                .aspectRatio(1, contentMode: .fit)
+        let artworkSide = min(size.height * 0.72, size.width * 0.39)
+        return ZStack(alignment: .top) {
+            HStack(alignment: .center, spacing: max(24, size.width * 0.04)) {
+                artworkView
+                    .frame(width: artworkSide, height: artworkSide)
+                    .aspectRatio(1, contentMode: .fit)
 
-            VStack(alignment: .leading, spacing: 0) {
-                trackInformation(compact: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .top, spacing: 14) {
+                        trackInformation(compact: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button { isFavorite.toggle() } label: {
+                            Image(systemName: isFavorite ? "star.fill" : "star.fill")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundColor(isFavorite ? .white : .white.opacity(0.9))
+                                .frame(width: 48, height: 48)
+                                .background(.white.opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        Menu {
+                            Button("Stop playback", role: .destructive) { player.stop() }
+                            Button("Close player") { player.isExpanded = false }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(width: 48, height: 48)
+                                .background(.white.opacity(0.12), in: Circle())
+                        }
+                    }
 
-                if player.lyricsLoaded {
-                    lyricOverlay(landscape: true)
-                        .frame(maxWidth: .infinity, maxHeight: 112, alignment: .leading)
-                        .padding(.top, 10)
+                    Spacer(minLength: 8)
+
+                    if player.lyricsLoaded && showingLyrics {
+                        lyricOverlay(landscape: true)
+                            .frame(maxWidth: .infinity, maxHeight: size.height * 0.34, alignment: .leading)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    playbackProgress(compact: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack {
+                        Button { showingLyrics.toggle() } label: {
+                            Image(systemName: "quote.bubble.fill")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .background(showingLyrics ? .white.opacity(0.22) : .white.opacity(0.10), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                        AirPlayRouteButton()
+                            .frame(width: 42, height: 42)
+                        Spacer()
+                        Button { showingQueue = true } label: {
+                            Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                                .font(.system(size: 19, weight: .medium))
+                                .frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                        Button { player.isShuffling.toggle() } label: {
+                            Image(systemName: "shuffle")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(player.isShuffling ? .white : .white.opacity(0.55))
+                                .frame(width: 44, height: 44)
+                                .background(player.isShuffling ? .white.opacity(0.18) : .clear, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .foregroundColor(.white.opacity(0.9))
+                    .padding(.top, 5)
+
+                    landscapePlaybackControls(large: false)
+                        .padding(.top, 2)
                 }
-
-                playbackProgress(compact: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, player.lyricsLoaded ? 8 : 12)
-
-                landscapePlaybackControls(large: player.lyricsLoaded)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 12)
-
-                errorLabel
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: 520, alignment: .leading)
+            .frame(maxWidth: 1320, maxHeight: .infinity)
+            .padding(.horizontal, max(size.width * 0.065, 24))
+            .padding(.top, 28)
+            .padding(.bottom, 8)
+
+            Capsule()
+                .fill(.white.opacity(0.52))
+                .frame(width: 78, height: 5)
+                .padding(.top, 8)
         }
-        .frame(maxWidth: 1120)
-        .padding(.horizontal, max(size.width * 0.065, 24))
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
+        .sheet(isPresented: $showingQueue) {
+            NavigationView {
+                List {
+                    ForEach(player.songs) { song in
+                        Button {
+                            player.play(song, from: player.songs)
+                            showingQueue = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                if let image = song.artwork {
+                                    Image(uiImage: image).resizable().scaledToFill()
+                                        .frame(width: 42, height: 42)
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(song.title).foregroundColor(.primary)
+                                    Text(song.artist).font(.caption).foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if player.currentSong?.id == song.id {
+                                    Image(systemName: "waveform").foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("Up Next")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("Done") { showingQueue = false }
+                    }
+                }
+            }
+            .preferredColorScheme(.dark)
+        }
         .gesture(
             DragGesture(minimumDistance: 28)
                 .onEnded { value in
