@@ -292,6 +292,8 @@ private struct SignedInView: View {
     @EnvironmentObject private var auth: SupabaseAuth
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
+    @StateObject private var player = LocalAudioPlayer()
+    @Namespace private var artworkNamespace
     @State private var sidebarProgress: CGFloat = 0
     @State private var sidebarDragStartProgress: CGFloat = 0
     @State private var isDraggingSidebar = false
@@ -314,7 +316,11 @@ private struct SignedInView: View {
                         .tabItem { Label("Search", systemImage: "magnifyingglass") }
                         .tag(1)
 
-                    LocalLibraryHomeView(safeAreaTop: geometry.safeAreaInsets.top)
+                    LocalLibraryHomeView(
+                        safeAreaTop: geometry.safeAreaInsets.top,
+                        player: player,
+                        artworkNamespace: artworkNamespace
+                    )
                         .tabItem { Label("Library", systemImage: "music.note.list") }
                         .tag(2)
 
@@ -336,6 +342,14 @@ private struct SignedInView: View {
                             }
                     }
                 }
+
+                GlobalVinylPlayerOverlay(
+                    player: player,
+                    artworkNamespace: artworkNamespace,
+                    safeAreaTop: max(geometry.safeAreaInsets.top, 58),
+                    bottomInset: geometry.safeAreaInsets.bottom
+                )
+                .zIndex(1)
 
                 AccountSidebarView(
                     width: sidebarWidth,
