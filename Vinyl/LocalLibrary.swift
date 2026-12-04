@@ -531,7 +531,7 @@ private struct VinylPlayerView: View {
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                        .blur(radius: 38)
+                        .blur(radius: 17)
                         .overlay(Color.black.opacity(0.62))
                 }
                 .ignoresSafeArea()
@@ -545,9 +545,6 @@ private struct VinylPlayerView: View {
                             .foregroundColor(.white.opacity(0.85)).frame(width: 40, height: 40)
                     }.buttonStyle(.plain)
                     Spacer()
-                    Text("Now playing")
-                        .font(.custom("PlusJakartaSans-SemiBold", size: 12))
-                        .foregroundColor(.white.opacity(0.58))
                     Spacer()
                     Button {
                         player.stop()
@@ -557,6 +554,12 @@ private struct VinylPlayerView: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(.white.opacity(0.7))
                     }
+                }
+                .overlay(alignment: .center) {
+                    Text("Now playing")
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 12))
+                        .foregroundColor(.white.opacity(0.58))
+                        .allowsHitTesting(false)
                 }
                 .padding(.bottom, 30)
 
