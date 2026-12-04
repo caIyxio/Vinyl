@@ -372,6 +372,7 @@ private struct SignedInView: View {
                             closeSidebar()
                             Task { await auth.signOut() }
                         } else {
+                            if page == .switchAccounts { closeSidebar() }
                             activeSidebarPage = page
                         }
                     }
