@@ -635,7 +635,6 @@ private struct VinylPlayerView: View {
     let artworkNamespace: Namespace.ID
     let safeAreaTop: CGFloat
     @State private var sliderValue: Double = 0
-    @State private var isFavorite = false
     @State private var showingQueue = false
     @State private var showingLyrics = true
 
@@ -733,98 +732,97 @@ private struct VinylPlayerView: View {
     }
 
     private func landscapeLayout(size: CGSize) -> some View {
-        let artworkSide = min(size.height * 0.72, size.width * 0.39)
-        return ZStack(alignment: .top) {
-            HStack(alignment: .center, spacing: max(24, size.width * 0.04)) {
-                artworkView
-                    .frame(width: artworkSide, height: artworkSide)
-                    .aspectRatio(1, contentMode: .fit)
+        let artworkSide = min(size.height * 0.82, size.width * 0.40)
+        let lyricsMode = player.lyricsLoaded && showingLyrics
 
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top, spacing: 14) {
-                        trackInformation(compact: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button { isFavorite.toggle() } label: {
-                            Image(systemName: isFavorite ? "star.fill" : "star.fill")
-                                .font(.system(size: 19, weight: .semibold))
-                                .foregroundColor(isFavorite ? .white : .white.opacity(0.9))
-                                .frame(width: 48, height: 48)
-                                .background(.white.opacity(0.12), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        Menu {
-                            Button("Stop playback", role: .destructive) { player.stop() }
-                            Button("Close player") { player.isExpanded = false }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 19, weight: .bold))
-                                .foregroundColor(.white)
-                                .frame(width: 48, height: 48)
-                                .background(.white.opacity(0.12), in: Circle())
-                        }
-                    }
+        return HStack(alignment: .center, spacing: max(26, size.width * 0.04)) {
+            artworkView
+                .frame(width: artworkSide, height: artworkSide)
+                .aspectRatio(1, contentMode: .fit)
 
+            VStack(alignment: .leading, spacing: 0) {
+                trackInformation(compact: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                if lyricsMode {
+                    Spacer(minLength: 12)
+                    lyricOverlay(landscape: true)
+                        .frame(maxWidth: .infinity, maxHeight: size.height * 0.40, alignment: .leading)
+                    Spacer(minLength: 10)
+                } else {
+                    Spacer(minLength: 16)
+                    playbackProgress(compact: false)
                     Spacer(minLength: 8)
-
-                    if player.lyricsLoaded && showingLyrics {
-                        lyricOverlay(landscape: true)
-                            .frame(maxWidth: .infinity, maxHeight: size.height * 0.34, alignment: .leading)
-                    } else {
-                        Spacer(minLength: 0)
+                    HStack(spacing: 38) {
+                        Button { player.playPrevious() } label: {
+                            Image(systemName: "backward.end.fill")
+                                .font(.system(size: 22, weight: .medium))
+                        }
+                        Button { player.togglePlayback() } label: {
+                            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 23, weight: .bold))
+                                .foregroundColor(background)
+                                .frame(width: 58, height: 58)
+                                .background(.white, in: Circle())
+                        }
+                        Button { player.playNext() } label: {
+                            Image(systemName: "forward.end.fill")
+                                .font(.system(size: 22, weight: .medium))
+                        }
                     }
-
-                    Spacer(minLength: 8)
-
-                    playbackProgress(compact: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    HStack {
-                        Button { showingLyrics.toggle() } label: {
-                            Image(systemName: "quote.bubble.fill")
-                                .font(.system(size: 17, weight: .semibold))
-                                .frame(width: 44, height: 44)
-                                .background(showingLyrics ? .white.opacity(0.22) : .white.opacity(0.10), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        Spacer()
-                        AirPlayRouteButton()
-                            .frame(width: 42, height: 42)
-                        Spacer()
-                        Button { showingQueue = true } label: {
-                            Image(systemName: "text.line.first.and.arrowtriangle.forward")
-                                .font(.system(size: 19, weight: .medium))
-                                .frame(width: 44, height: 44)
-                        }
-                        .buttonStyle(.plain)
-                        Spacer()
-                        Button { player.isShuffling.toggle() } label: {
-                            Image(systemName: "shuffle")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundColor(player.isShuffling ? .white : .white.opacity(0.55))
-                                .frame(width: 44, height: 44)
-                                .background(player.isShuffling ? .white.opacity(0.18) : .clear, in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .foregroundColor(.white.opacity(0.9))
-                    .padding(.top, 5)
-
-                    landscapePlaybackControls(large: false)
-                        .padding(.top, 2)
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    Spacer(minLength: 12)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .frame(maxWidth: 1320, maxHeight: .infinity)
-            .padding(.horizontal, max(size.width * 0.065, 24))
-            .padding(.top, 28)
-            .padding(.bottom, 8)
 
-            Capsule()
-                .fill(.white.opacity(0.52))
-                .frame(width: 78, height: 5)
-                .padding(.top, 8)
+                playbackProgress(compact: true)
+                    .opacity(lyricsMode ? 1 : 0)
+                    .frame(height: lyricsMode ? nil : 0)
+
+                HStack(spacing: 0) {
+                    Button { showingLyrics.toggle() } label: {
+                        Image(systemName: "quote.bubble.fill")
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 44, height: 44)
+                            .background(showingLyrics ? .white.opacity(0.18) : .clear, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    AirPlayRouteButton()
+                        .frame(width: 44, height: 44)
+                    Spacer()
+                    Button { showingQueue = true } label: {
+                        Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                            .font(.system(size: 20, weight: .medium))
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Button { player.isShuffling.toggle() } label: {
+                        Image(systemName: "shuffle")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundColor(player.isShuffling ? .white : .white.opacity(0.48))
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .foregroundColor(.white.opacity(0.9))
+                .padding(.top, lyricsMode ? 0 : 8)
+
+                if lyricsMode {
+                    landscapePlaybackControls(large: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 6)
+                }
+
+                errorLabel
+            }
+            .frame(maxWidth: 560, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: 1320, maxHeight: .infinity)
+        .padding(.horizontal, max(size.width * 0.065, 24))
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .contentShape(Rectangle())
         .sheet(isPresented: $showingQueue) {
             NavigationView {
