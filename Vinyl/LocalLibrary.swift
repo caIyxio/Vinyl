@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import MediaPlayer
 import Combine
 
-private struct LocalSong: Identifiable {
+struct LocalSong: Identifiable {
     let id: String
     let url: URL
     let title: String
@@ -73,7 +73,7 @@ private final class LocalMusicLibrary: ObservableObject {
 }
 
 @MainActor
-private final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
+final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published private(set) var currentSong: LocalSong?
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
@@ -266,13 +266,13 @@ private final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerD
 
 struct LocalLibraryHomeView: View {
     let safeAreaTop: CGFloat
+    @ObservedObject var player: LocalAudioPlayer
+    let artworkNamespace: Namespace.ID
     @StateObject private var library = LocalMusicLibrary()
-    @StateObject private var player = LocalAudioPlayer()
-    @Namespace private var artworkNamespace
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             NavigationView {
                 ZStack {
                     background.ignoresSafeArea()
@@ -304,24 +304,7 @@ struct LocalLibraryHomeView: View {
             }
             .navigationViewStyle(StackNavigationViewStyle())
 
-            if let song = player.currentSong, !player.isExpanded {
-                MiniVinylPlayer(song: song, isPlaying: player.isPlaying, artworkNamespace: artworkNamespace,
-                                expand: { withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) { player.isExpanded = true } },
-                                toggle: { player.togglePlayback() })
-                    .padding(.horizontal, 14).padding(.bottom, 7)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .zIndex(2)
-            }
-            if player.isExpanded {
-                VinylPlayerView(player: player, artworkNamespace: artworkNamespace, safeAreaTop: safeAreaTop)
-                    .zIndex(3)
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.96, anchor: .bottom).combined(with: .opacity),
-                        removal: .scale(scale: 0.96, anchor: .bottom).combined(with: .opacity)
-                    ))
-            }
         }
-        .animation(.spring(response: 0.48, dampingFraction: 0.88), value: player.isExpanded)
         .onAppear { library.refresh() }
         .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
     }
@@ -352,7 +335,15 @@ private struct MiniVinylPlayer: View {
             }.buttonStyle(.plain)
         }
         .padding(8)
-        .background(Color(red: 0.13, green: 0.10, blue: 0.19))
+        .background {
+            ZStack {
+                Color(red: 0.13, green: 0.10, blue: 0.19)
+                if let image = song.artwork {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .blur(radius: 18).overlay(Color.black.opacity(0.58))
+                }
+            }.clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        }
         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08), lineWidth: 1))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
@@ -380,6 +371,14 @@ private struct YourVinylPlaylistView: View {
     var body: some View {
         ZStack {
             background.ignoresSafeArea()
+            if let artwork = player.currentSong?.artwork {
+                GeometryReader { geometry in
+                    Image(uiImage: artwork).resizable().scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped().blur(radius: 42)
+                        .overlay(Color.black.opacity(0.66))
+                }.ignoresSafeArea()
+            }
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 7) {
@@ -650,7 +649,7 @@ private struct VinylPlayerView: View {
                 Spacer(minLength: 24)
             }
             .padding(.horizontal, 26)
-            .padding(.top, safeAreaTop + 12)
+            .padding(.top, max(safeAreaTop, 58) + 18)
             .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -665,5 +664,41 @@ private struct VinylPlayerView: View {
         guard time.isFinite else { return "0:00" }
         let seconds = max(0, Int(time))
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+struct GlobalVinylPlayerOverlay: View {
+    @ObservedObject var player: LocalAudioPlayer
+    let artworkNamespace: Namespace.ID
+    let safeAreaTop: CGFloat
+    let bottomInset: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if let song = player.currentSong, !player.isExpanded {
+                MiniVinylPlayer(song: song, isPlaying: player.isPlaying,
+                    artworkNamespace: artworkNamespace,
+                    expand: {
+                        withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) {
+                            player.isExpanded = true
+                        }
+                    }, toggle: { player.togglePlayback() })
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, bottomInset + 52)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(2)
+            }
+            if player.isExpanded {
+                VinylPlayerView(player: player, artworkNamespace: artworkNamespace,
+                    safeAreaTop: safeAreaTop)
+                    .zIndex(3)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.96, anchor: .bottom).combined(with: .opacity),
+                        removal: .scale(scale: 0.96, anchor: .bottom).combined(with: .opacity)
+                    ))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .animation(.spring(response: 0.48, dampingFraction: 0.88), value: player.isExpanded)
     }
 }
