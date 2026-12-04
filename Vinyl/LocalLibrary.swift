@@ -634,7 +634,7 @@ private struct VinylPlayerView: View {
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
                         .blur(radius: 9)
-                        .overlay(Color.black.opacity(0.68))
+                        
                         .ignoresSafeArea()
                 }
 
