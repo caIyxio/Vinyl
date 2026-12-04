@@ -993,20 +993,25 @@ private struct VinylPlayerView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(player.lyricLines.enumerated()), id: \.element.id) { index, line in
+                        let distance = abs(index - active)
+                        let lyricBlur = distance == 0 ? 0 : min(2.2 + CGFloat(distance - 1) * 2.6, 8.0)
+                        let lyricOpacity = distance == 0 ? 1.0 : (index < active
+                            ? max(0.12, 0.34 - Double(distance - 1) * 0.09)
+                            : max(0.18, 0.58 - Double(distance - 1) * 0.13))
                         Button {
                             guard line.time != nil else { return }
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             player.seek(toLyric: line)
                         } label: {
                             Text(line.text)
-                                .font(.custom("PlusJakartaSans-Bold", size: 17))
-                                .foregroundColor(.white.opacity(index == active ? 1 : 0.48))
+                                .font(.custom("PlusJakartaSans-Bold", size: landscape ? 28 : 17))
+                                .foregroundColor(index == active ? .white : .gray)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                                                .scaleEffect(index == active ? 1 : 0.86, anchor: .leading)
-                                .opacity(index == active ? 1 : (index < active ? 0.34 : 0.48))
-                                .blur(radius: index == active ? 0 : 3.5)
+                                .scaleEffect(index == active ? 1 : (distance == 1 ? 0.96 : 0.90), anchor: .leading)
+                                .opacity(lyricOpacity)
+                                .blur(radius: lyricBlur)
                                 .animation(.easeInOut(duration: 0.42), value: active)
                         }
                         .buttonStyle(.plain)
