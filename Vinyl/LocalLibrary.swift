@@ -187,6 +187,12 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
         updateNowPlaying()
     }
 
+    func seek(toLyric line: VinylLyricLine) {
+        guard let lyricTime = line.time else { return }
+        let scale = duration > 0 && lyricCatalogDuration > 0 ? duration / lyricCatalogDuration : 1
+        seek(to: lyricTime * scale)
+    }
+
     func playNext() {
         guard !songs.isEmpty else { return }
         currentIndex = (currentIndex + 1) % songs.count
@@ -869,12 +875,9 @@ private struct VinylPlayerView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(player.lyricLines.enumerated()), id: \.element.id) { index, line in
                         Button {
-                            guard let lyricTime = line.time,
-                                  player.duration > 0,
-                                  player.lyricLines.contains(where: { $0.time != nil }) else { return }
+                            guard line.time != nil else { return }
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            let scale = player.duration / max(player.lyricLines.last(where: { $0.time != nil })?.time ?? player.duration, 1)
-                            player.seek(to: lyricTime * scale)
+                            player.seek(toLyric: line)
                         } label: {
                             Text(line.text)
                                 .font(.custom("PlusJakartaSans-Bold", size: 17))
