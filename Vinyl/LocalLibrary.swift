@@ -270,43 +270,47 @@ struct LocalLibraryHomeView: View {
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
-        ZStack {
-            background.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Your library")
-                            .font(.custom("PlusJakartaSans-Bold", size: 29))
-                            .foregroundColor(.white)
-                        Text("Your music, kept on this device.")
-                            .font(.custom("PlusJakartaSans-Regular", size: 13))
-                            .foregroundColor(.white.opacity(0.56))
-                    }
-
-                    NavigationLink(destination: YourVinylPlaylistView(library: library, player: player)) {
-                        HStack(spacing: 15) {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("Your Vinyl")
-                                    .font(.custom("PlusJakartaSans-SemiBold", size: 17))
-                                    .foregroundColor(.white)
-                                Text("\(library.songs.count) songs · On this device")
-                                    .font(.custom("PlusJakartaSans-Regular", size: 12))
-                                    .foregroundColor(.white.opacity(0.55))
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.4))
+        NavigationView {
+            ZStack {
+                background.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Your library")
+                                .font(.custom("PlusJakartaSans-Bold", size: 29))
+                                .foregroundColor(.white)
+                            Text("Your music, kept on this device.")
+                                .font(.custom("PlusJakartaSans-Regular", size: 13))
+                                .foregroundColor(.white.opacity(0.56))
                         }
-                        .padding(18)
-                        .background(.white.opacity(0.065))
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                        NavigationLink(destination: YourVinylPlaylistView(library: library, player: player)) {
+                            HStack(spacing: 15) {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text("Your Vinyl")
+                                        .font(.custom("PlusJakartaSans-SemiBold", size: 17))
+                                        .foregroundColor(.white)
+                                    Text("\(library.songs.count) songs · On this device")
+                                        .font(.custom("PlusJakartaSans-Regular", size: 12))
+                                        .foregroundColor(.white.opacity(0.55))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(.white.opacity(0.4))
+                            }
+                            .padding(18)
+                            .background(.white.opacity(0.065))
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .padding(20)
                 }
-                .padding(20)
             }
+            .navigationBarHidden(true)
         }
+        .navigationViewStyle(StackNavigationViewStyle())
         .onAppear { library.refresh() }
         .sheet(isPresented: $showingPlayer) {
             VinylPlayerView(player: player)
