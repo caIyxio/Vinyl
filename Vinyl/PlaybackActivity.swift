@@ -33,6 +33,7 @@ enum VinylPlaybackActivity {
         }
     }
 
+    // Uses the original iOS 16.1 API so older supported devices can end activities.
     static func end() async {
         for activity in Activity<VinylPlaybackAttributes>.activities {
             await activity.end(using: nil, dismissalPolicy: .immediate)
