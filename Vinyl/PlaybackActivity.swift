@@ -1,6 +1,7 @@
 import ActivityKit
 import Foundation
 
+@available(iOS 16.1, *)
 struct VinylPlaybackAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
         var title: String
