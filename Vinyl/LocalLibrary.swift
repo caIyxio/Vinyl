@@ -86,10 +86,17 @@ private struct LRCLIBRecord: Decodable {
     let syncedLyrics: String?
 }
 
+struct VinylLyricWord: Identifiable {
+    let id: Int
+    let time: TimeInterval
+    let text: String
+}
+
 struct VinylLyricLine: Identifiable {
     let id: Int
     let time: TimeInterval?
     let text: String
+    let words: [VinylLyricWord]
 }
 
 private enum LRCLIBService {
@@ -109,7 +116,7 @@ private enum LRCLIBService {
         var lines: [VinylLyricLine] = []
         if let lrc = record.syncedLyrics { lines = parse(lrc) }
         if lines.isEmpty, let plain = record.plainLyrics {
-            lines = plain.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated().map { VinylLyricLine(id: $0.offset, time: nil, text: $0.element) }
+            lines = plain.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated().map { VinylLyricLine(id: $0.offset, time: nil, text: $0.element, words: []) }
         }
         guard !lines.isEmpty else { throw URLError(.fileDoesNotExist) }
         return (lines, record.duration)
@@ -121,6 +128,35 @@ private enum LRCLIBService {
         let cleaned = value.lowercased().replacingOccurrences(of: #"\s*\((slowed|reverb|slowed \+ reverb|nightcore|speed up)[^)]*\)"#, with: "", options: .regularExpression)
         return cleaned.replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
     }
+    // Enhanced LRC uses <mm:ss.xx> markers before individual words.
+    // Standard LRC remains line-synced and intentionally falls back to line highlighting.
+    private static func parseWords(_ value: String) -> [VinylLyricWord] {
+        let pattern = #"<(\\d{1,2}):(\\d{2}(?:\\.\\d{1,3})?)>"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let fullRange = NSRange(value.startIndex..., in: value)
+        let matches = regex.matches(in: value, range: fullRange)
+        guard !matches.isEmpty else { return [] }
+        var words: [VinylLyricWord] = []
+        for (index, match) in matches.enumerated() {
+            guard let minuteRange = Range(match.range(at: 1), in: value),
+                  let secondRange = Range(match.range(at: 2), in: value),
+                  let markerRange = Range(match.range, in: value),
+                  let minute = Double(value[minuteRange]),
+                  let second = Double(value[secondRange]) else { continue }
+            let contentStart = markerRange.upperBound
+            let contentEnd: String.Index
+            if index + 1 < matches.count, let nextRange = Range(matches[index + 1].range, in: value) {
+                contentEnd = nextRange.lowerBound
+            } else {
+                contentEnd = value.endIndex
+            }
+            let word = String(value[contentStart..<contentEnd])
+            guard !word.isEmpty else { continue }
+            words.append(VinylLyricWord(id: words.count, time: minute * 60 + second, text: word))
+        }
+        return words
+    }
+
     private static func parse(_ value: String) -> [VinylLyricLine] {
         let pattern = #"\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\]\s*(.*)"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
@@ -128,7 +164,8 @@ private enum LRCLIBService {
         for line in value.components(separatedBy: .newlines) {
             let range = NSRange(line.startIndex..., in: line)
             guard let m = regex.firstMatch(in: line, range: range), let mr = Range(m.range(at: 1), in: line), let sr = Range(m.range(at: 2), in: line), let tr = Range(m.range(at: 3), in: line), let min = Double(line[mr]), let sec = Double(line[sr]) else { continue }
-            result.append(VinylLyricLine(id: result.count, time: min * 60 + sec, text: String(line[tr]).trimmingCharacters(in: .whitespaces)))
+            let lyricText = String(line[tr]).trimmingCharacters(in: .whitespaces)
+            result.append(VinylLyricLine(id: result.count, time: min * 60 + sec, text: lyricText, words: parseWords(lyricText)))
         }
         return result.sorted { ($0.time ?? 0) < ($1.time ?? 0) }
     }
@@ -153,6 +190,7 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
     private var remoteCommandsConfigured = false
     private var lyricsTask: Task<Void, Never>?
     private var lyricCatalogDuration: Double = 0
+    var lyricCatalogDurationForDisplay: Double { lyricCatalogDuration }
 
     func play(_ song: LocalSong, from library: [LocalSong]) {
         songs = library
@@ -989,6 +1027,27 @@ private struct VinylPlayerView: View {
         .allowsHitTesting(false)
     }
 
+    private func karaokeText(for line: VinylLyricLine, isActiveLine: Bool) -> Text {
+        guard isActiveLine, !line.words.isEmpty else {
+            return Text(line.text).foregroundColor(isActiveLine ? .white : .gray)
+        }
+        let scale = player.duration > 0 && player.lyricCatalogDurationForDisplay > 0
+            ? player.lyricCatalogDurationForDisplay / player.duration : 1
+        let catalogTime = player.currentTime * scale
+        let activeWord = line.words.lastIndex(where: { $0.time <= catalogTime })
+        return line.words.enumerated().reduce(Text("")) { result, item in
+            let color: Color
+            if item.offset == activeWord {
+                color = .white
+            } else if let activeWord, item.offset < activeWord {
+                color = .white.opacity(0.78)
+            } else {
+                color = .gray
+            }
+            return result + Text(item.element.text).foregroundColor(color)
+        }
+    }
+
     private func lyricOverlay(landscape: Bool) -> some View {
         let active = player.activeLyricIndex
         return ScrollViewReader { proxy in
@@ -1005,9 +1064,8 @@ private struct VinylPlayerView: View {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             player.seek(toLyric: line)
                         } label: {
-                            Text(line.text)
+                            karaokeText(for: line, isActiveLine: index == active)
                                 .font(.custom("PlusJakartaSans-Bold", size: landscape ? 28 : 17))
-                                .foregroundColor(index == active ? .white : .gray)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
