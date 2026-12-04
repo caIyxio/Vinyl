@@ -263,6 +263,7 @@ private final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerD
 }
 
 struct LocalLibraryHomeView: View {
+    let safeAreaTop: CGFloat
     @StateObject private var library = LocalMusicLibrary()
     @StateObject private var player = LocalAudioPlayer()
     @State private var showingPlayer = false
@@ -305,7 +306,8 @@ struct LocalLibraryHomeView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(20)
+                    .padding(.horizontal, 20)
+                    .padding(.top, safeAreaTop + 10)
                 }
             }
             .navigationBarHidden(true)
