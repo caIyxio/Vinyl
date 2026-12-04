@@ -314,7 +314,7 @@ private struct SignedInView: View {
                         .tabItem { Label("Search", systemImage: "magnifyingglass") }
                         .tag(1)
 
-                    tabRoot(sidebarWidth: sidebarWidth)
+                    LocalLibraryHomeView()
                         .tabItem { Label("Library", systemImage: "music.note.list") }
                         .tag(2)
 
