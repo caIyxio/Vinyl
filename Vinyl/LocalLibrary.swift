@@ -549,6 +549,12 @@ private struct VinylPlayerView: View {
             .background(background.ignoresSafeArea())
         }
         .ignoresSafeArea(.container, edges: .all)
+        .onAppear {
+            AppDelegate.setPlayerLandscapeEnabled(player.isExpanded)
+        }
+        .onChange(of: player.isExpanded) { expanded in
+            AppDelegate.setPlayerLandscapeEnabled(expanded)
+        }
         .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
             sliderValue = player.currentTime
         }
@@ -567,10 +573,10 @@ private struct VinylPlayerView: View {
 
             Spacer(minLength: 28)
 
-            trackInformation
+            trackInformation(compact: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            playbackProgress
+            playbackProgress(compact: false)
 
             playbackControls
                 .padding(.top, 28)
@@ -586,24 +592,18 @@ private struct VinylPlayerView: View {
     }
 
     private func landscapeLayout(size: CGSize) -> some View {
-        HStack(spacing: 34) {
+        HStack(spacing: 22) {
             artworkView
-                .frame(width: min(size.height * 0.62, size.width * 0.34),
-                       height: min(size.height * 0.62, size.width * 0.34))
+                .frame(width: min(size.height * 0.46, size.width * 0.25),
+                       height: min(size.height * 0.46, size.width * 0.25))
                 .aspectRatio(1, contentMode: .fit)
 
             VStack(alignment: .leading, spacing: 0) {
-                playerHeader
-                    .padding(.bottom, 18)
-
-                trackInformation
+                trackInformation(compact: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                playbackProgress
-                    .padding(.top, 8)
-
-                playbackControls
-                    .padding(.top, 14)
+                playbackProgress(compact: true)
+                    .padding(.top, 3)
 
                 errorLabel
 
@@ -611,10 +611,21 @@ private struct VinylPlayerView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
-        .padding(.horizontal, max(size.width * 0.055, 30))
-        .padding(.top, 12)
-        .padding(.bottom, 12)
+        .padding(.horizontal, max(size.width * 0.07, 28))
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 28)
+                .onEnded { value in
+                    if value.translation.height > 65 &&
+                        abs(value.translation.height) > abs(value.translation.width) {
+                        withAnimation(.spring(response: 0.48, dampingFraction: 0.88)) {
+                            player.isExpanded = false
+                        }
+                    }
+                }
+        )
     }
 
     private var playerHeader: some View {
@@ -670,21 +681,21 @@ private struct VinylPlayerView: View {
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private var trackInformation: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func trackInformation(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 3 : 6) {
             Text(player.currentSong?.title ?? "Nothing playing")
-                .font(.custom("PlusJakartaSans-Bold", size: 22))
+                .font(.custom("PlusJakartaSans-Bold", size: compact ? 17 : 22))
                 .foregroundColor(.white)
                 .lineLimit(1)
             Text(player.currentSong?.artist ?? "Choose a song from Your Vinyl")
-                .font(.custom("PlusJakartaSans-Regular", size: 14))
+                .font(.custom("PlusJakartaSans-Regular", size: compact ? 11 : 14))
                 .foregroundColor(.white.opacity(0.58))
                 .lineLimit(1)
         }
     }
 
-    private var playbackProgress: some View {
-        VStack(spacing: 4) {
+    private func playbackProgress(compact: Bool) -> some View {
+        VStack(spacing: compact ? 2 : 4) {
             Slider(
                 value: Binding(
                     get: { min(player.currentTime, max(player.duration, 0)) },
@@ -693,16 +704,17 @@ private struct VinylPlayerView: View {
                 in: 0...max(player.duration, 1)
             )
             .tint(.white)
+            .controlSize(compact ? .mini : .regular)
 
             HStack {
                 Text(timeString(player.currentTime))
                 Spacer()
-                Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
+                Text("-\\(timeString(max(player.duration - player.currentTime, 0)))")
             }
-            .font(.custom("PlusJakartaSans-Regular", size: 10))
+            .font(.custom("PlusJakartaSans-Regular", size: compact ? 8 : 10))
             .foregroundColor(.white.opacity(0.45))
         }
-        .padding(.top, 12)
+        .padding(.top, compact ? 4 : 12)
     }
 
     private var playbackControls: some View {
