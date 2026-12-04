@@ -335,15 +335,7 @@ private struct MiniVinylPlayer: View {
             }.buttonStyle(.plain)
         }
         .padding(8)
-        .background {
-            ZStack {
-                Color(red: 0.13, green: 0.10, blue: 0.19)
-                if let image = song.artwork {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .blur(radius: 18).overlay(Color.black.opacity(0.58))
-                }
-            }.clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-        }
+        .background(Color(red: 0.13, green: 0.10, blue: 0.19))
         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08), lineWidth: 1))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
@@ -371,14 +363,6 @@ private struct YourVinylPlaylistView: View {
     var body: some View {
         ZStack {
             background.ignoresSafeArea()
-            if let artwork = player.currentSong?.artwork {
-                GeometryReader { geometry in
-                    Image(uiImage: artwork).resizable().scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped().blur(radius: 42)
-                        .overlay(Color.black.opacity(0.66))
-                }.ignoresSafeArea()
-            }
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 7) {
@@ -540,6 +524,18 @@ private struct VinylPlayerView: View {
     var body: some View {
         ZStack {
             background.ignoresSafeArea()
+            if let artwork = player.currentSong?.artwork {
+                GeometryReader { geometry in
+                    Image(uiImage: artwork)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                        .blur(radius: 38)
+                        .overlay(Color.black.opacity(0.62))
+                }
+                .ignoresSafeArea()
+            }
             VStack(spacing: 0) {
                 HStack {
                     Button {
@@ -649,7 +645,7 @@ private struct VinylPlayerView: View {
                 Spacer(minLength: 24)
             }
             .padding(.horizontal, 26)
-            .padding(.top, max(safeAreaTop, 58) + 18)
+            .padding(.top, max(safeAreaTop, 58) + 4)
             .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -684,7 +680,7 @@ struct GlobalVinylPlayerOverlay: View {
                         }
                     }, toggle: { player.togglePlayback() })
                     .padding(.horizontal, 14)
-                    .padding(.bottom, bottomInset + 52)
+                    .padding(.bottom, max(bottomInset, 34) + 52)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(2)
             }
