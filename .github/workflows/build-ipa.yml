@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "Vinyl/**"
+      - "VinylLiveActivity/**"
       - "Vinyl.xcodeproj/**"
       - "fonts/**"
       - ".github/workflows/build-ipa.yml"
