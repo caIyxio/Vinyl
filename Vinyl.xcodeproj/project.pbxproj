@@ -167,14 +167,14 @@
       IPHONEOS_DEPLOYMENT_TARGET = 15.0;
       LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
       MARKETING_VERSION = 0.1.0;
-      PRODUCT_BUNDLE_IDENTIFIER = com.caIyxio.vinyl;
+      PRODUCT_BUNDLE_IDENTIFIER = com.cdename.vinyl;
       PRODUCT_NAME = "$(TARGET_NAME)";
       SWIFT_EMIT_LOC_STRINGS = YES;
       SWIFT_VERSION = 5.0;
       TARGETED_DEVICE_FAMILY = "1,2";
     }; name = Debug; };
-    A70000000000000000000005 /* Extension Debug */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension"; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.caIyxio.vinyl.liveactivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
-    A70000000000000000000006 /* Extension Release */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension"; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.caIyxio.vinyl.liveactivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+    A70000000000000000000005 /* Extension Debug */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension"; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.cdename.vinyl.liveactivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+    A70000000000000000000006 /* Extension Release */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension"; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.cdename.vinyl.liveactivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
     A70000000000000000000004 /* Release target */ = {isa = XCBuildConfiguration; buildSettings = {
       ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
       CODE_SIGN_STYLE = Automatic;
@@ -184,7 +184,7 @@
       IPHONEOS_DEPLOYMENT_TARGET = 15.0;
       LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
       MARKETING_VERSION = 0.1.0;
-      PRODUCT_BUNDLE_IDENTIFIER = com.caIyxio.vinyl;
+      PRODUCT_BUNDLE_IDENTIFIER = com.cdename.vinyl;
       PRODUCT_NAME = "$(TARGET_NAME)";
       SWIFT_EMIT_LOC_STRINGS = YES;
       SWIFT_VERSION = 5.0;
