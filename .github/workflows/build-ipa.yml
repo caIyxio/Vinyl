@@ -1,6 +1,6 @@
 name: Build unsigned IPA
 # Builds the main app together with the Live Activity extension.
-# Includes the latest SwiftUI tab interaction fixes.
+# Builds the local-library playback and navigation updates.
 
 on:
   push:
