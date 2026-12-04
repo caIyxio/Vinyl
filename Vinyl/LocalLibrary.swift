@@ -310,8 +310,7 @@ struct LocalLibraryHomeView: View {
                     .padding(.top, safeAreaTop + 10)
                 }
             }
-            .ignoresSafeArea(.container, edges: .top)
-            .navigationBarHidden(true)
+.navigationBarHidden(true)
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .onAppear { library.refresh() }
