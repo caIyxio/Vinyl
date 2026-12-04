@@ -86,7 +86,7 @@ private struct LRCLIBRecord: Decodable {
     let syncedLyrics: String?
 }
 
-private struct VinylLyricLine: Identifiable {
+struct VinylLyricLine: Identifiable {
     let id: Int
     let time: TimeInterval?
     let text: String
