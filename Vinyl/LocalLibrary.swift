@@ -214,7 +214,7 @@ private enum LRCLIBService {
 
     private static func normalize(_ value: String) -> String {
         let cleaned = value.lowercased().replacingOccurrences(
-            of: #"\\s*\\((slowed|reverb|slowed \\+ reverb|nightcore|speed up)[^)]*\\)"#,
+            of: #"\s*\((slowed|reverb|slowed \+ reverb|nightcore|speed up)[^)]*\)"#,
             with: "",
             options: .regularExpression
         )
@@ -223,7 +223,7 @@ private enum LRCLIBService {
 
     // Enhanced LRC word markers are parsed only when the source actually provides them.
     private static func parseWords(_ value: String) -> [VinylLyricWord] {
-        let pattern = #"<(\\d{1,2}):(\\d{2}(?:\\.\\d{1,3})?)>"#
+        let pattern = #"<(\d{1,2}):(\d{2}(?:\.\d{1,3})?)>"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let fullRange = NSRange(value.startIndex..., in: value)
         let matches = regex.matches(in: value, range: fullRange)
@@ -250,7 +250,7 @@ private enum LRCLIBService {
     }
 
     private static func parse(_ value: String) -> [VinylLyricLine] {
-        let pattern = #"\\[(\\d{1,2}):(\\d{2}(?:\\.\\d{1,3})?)\\]\\s*(.*)"#
+        let pattern = #"\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\]\s*(.*)"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         var result: [VinylLyricLine] = []
         for line in value.components(separatedBy: .newlines) {
