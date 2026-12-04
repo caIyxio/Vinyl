@@ -86,9 +86,33 @@ private struct LRCLIBRecord: Decodable {
     let syncedLyrics: String?
 }
 
+private struct LiriQoResponse: Decodable {
+    let primary: LiriQoPrimary?
+}
+
+private struct LiriQoPrimary: Decodable {
+    let timed: [LiriQoLine]?
+    let words: [String: [LiriQoWord]]?
+}
+
+private struct LiriQoLine: Decodable {
+    let id: Int?
+    let start: Double
+    let end: Double?
+    let text: String
+    let words: [LiriQoWord]?
+}
+
+private struct LiriQoWord: Decodable {
+    let start: Double
+    let end: Double?
+    let text: String
+}
+
 struct VinylLyricWord: Identifiable {
     let id: Int
     let time: TimeInterval
+    let end: TimeInterval?
     let text: String
 }
 
@@ -97,6 +121,63 @@ struct VinylLyricLine: Identifiable {
     let time: TimeInterval?
     let text: String
     let words: [VinylLyricWord]
+}
+
+private enum LyricsService {
+    static func fetch(_ song: LocalSong, duration: Double) async throws -> (lines: [VinylLyricLine], duration: Double) {
+        do {
+            return try await LiriQoService.fetch(song, duration: duration)
+        } catch {
+            return try await LRCLIBService.fetch(song)
+        }
+    }
+}
+
+private enum LiriQoService {
+    static func fetch(_ song: LocalSong, duration: Double) async throws -> (lines: [VinylLyricLine], duration: Double) {
+        var components = URLComponents(string: "https://api.liriqo-alfarrizi.my.id/v1/lyrics")!
+        components.queryItems = [
+            URLQueryItem(name: "title", value: song.title),
+            URLQueryItem(name: "artist", value: song.artist),
+            URLQueryItem(name: "duration", value: String(Int(duration.rounded()))),
+            URLQueryItem(name: "fast", value: "1")
+        ]
+        var request = URLRequest(url: components.url!)
+        request.setValue("Vinyl/1.0 (https://github.com/caIyxio/Vinyl)", forHTTPHeaderField: "User-Agent")
+        request.setValue("com.cdename.vinyl", forHTTPHeaderField: "X-Client-ID")
+        request.timeoutInterval = 25
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        let payload = try JSONDecoder().decode(LiriQoResponse.self, from: data)
+        guard let primary = payload.primary, let timed = primary.timed, !timed.isEmpty else {
+            throw URLError(.fileDoesNotExist)
+        }
+
+        let lines = timed.enumerated().compactMap { index, source -> VinylLyricLine? in
+            let text = source.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            let sourceWords = source.words ?? source.id.flatMap { primary.words?[String($0)] } ?? []
+            let words = sourceWords.enumerated().map { wordIndex, word in
+                VinylLyricWord(
+                    id: wordIndex,
+                    time: word.start / 1000,
+                    end: word.end.map { $0 / 1000 },
+                    text: word.text
+                )
+            }
+            return VinylLyricLine(
+                id: index,
+                time: source.start / 1000,
+                text: text,
+                words: words
+            )
+        }
+        guard !lines.isEmpty else { throw URLError(.fileDoesNotExist) }
+        return (lines, duration)
+    }
 }
 
 private enum LRCLIBService {
@@ -116,20 +197,31 @@ private enum LRCLIBService {
         var lines: [VinylLyricLine] = []
         if let lrc = record.syncedLyrics { lines = parse(lrc) }
         if lines.isEmpty, let plain = record.plainLyrics {
-            lines = plain.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated().map { VinylLyricLine(id: $0.offset, time: nil, text: $0.element, words: []) }
+            lines = plain.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated().map {
+                VinylLyricLine(id: $0.offset, time: nil, text: $0.element, words: [])
+            }
         }
         guard !lines.isEmpty else { throw URLError(.fileDoesNotExist) }
         return (lines, record.duration)
     }
+
     private static func score(_ r: LRCLIBRecord, _ s: LocalSong) -> Int {
-        (normalize(r.trackName) == normalize(s.title) ? 4 : 0) + (normalize(r.artistName) == normalize(s.artist) ? 4 : 0) + ((s.album != nil && normalize(r.albumName ?? "") == normalize(s.album ?? "")) ? 2 : 0) + (r.syncedLyrics == nil ? 0 : 1)
+        (normalize(r.trackName) == normalize(s.title) ? 4 : 0) +
+        (normalize(r.artistName) == normalize(s.artist) ? 4 : 0) +
+        ((s.album != nil && normalize(r.albumName ?? "") == normalize(s.album ?? "")) ? 2 : 0) +
+        (r.syncedLyrics == nil ? 0 : 1)
     }
+
     private static func normalize(_ value: String) -> String {
-        let cleaned = value.lowercased().replacingOccurrences(of: #"\s*\((slowed|reverb|slowed \+ reverb|nightcore|speed up)[^)]*\)"#, with: "", options: .regularExpression)
+        let cleaned = value.lowercased().replacingOccurrences(
+            of: #"\\s*\\((slowed|reverb|slowed \\+ reverb|nightcore|speed up)[^)]*\\)"#,
+            with: "",
+            options: .regularExpression
+        )
         return cleaned.replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
     }
-    // Enhanced LRC uses <mm:ss.xx> markers before individual words.
-    // Standard LRC remains line-synced and intentionally falls back to line highlighting.
+
+    // Enhanced LRC word markers are parsed only when the source actually provides them.
     private static func parseWords(_ value: String) -> [VinylLyricWord] {
         let pattern = #"<(\\d{1,2}):(\\d{2}(?:\\.\\d{1,3})?)>"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
@@ -152,20 +244,29 @@ private enum LRCLIBService {
             }
             let word = String(value[contentStart..<contentEnd])
             guard !word.isEmpty else { continue }
-            words.append(VinylLyricWord(id: words.count, time: minute * 60 + second, text: word))
+            words.append(VinylLyricWord(id: words.count, time: minute * 60 + second, end: nil, text: word))
         }
         return words
     }
 
     private static func parse(_ value: String) -> [VinylLyricLine] {
-        let pattern = #"\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\]\s*(.*)"#
+        let pattern = #"\\[(\\d{1,2}):(\\d{2}(?:\\.\\d{1,3})?)\\]\\s*(.*)"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         var result: [VinylLyricLine] = []
         for line in value.components(separatedBy: .newlines) {
             let range = NSRange(line.startIndex..., in: line)
-            guard let m = regex.firstMatch(in: line, range: range), let mr = Range(m.range(at: 1), in: line), let sr = Range(m.range(at: 2), in: line), let tr = Range(m.range(at: 3), in: line), let min = Double(line[mr]), let sec = Double(line[sr]) else { continue }
+            guard let m = regex.firstMatch(in: line, range: range),
+                  let mr = Range(m.range(at: 1), in: line),
+                  let sr = Range(m.range(at: 2), in: line),
+                  let tr = Range(m.range(at: 3), in: line),
+                  let min = Double(line[mr]), let sec = Double(line[sr]) else { continue }
             let lyricText = String(line[tr]).trimmingCharacters(in: .whitespaces)
-            result.append(VinylLyricLine(id: result.count, time: min * 60 + sec, text: lyricText, words: parseWords(lyricText)))
+            result.append(VinylLyricLine(
+                id: result.count,
+                time: min * 60 + sec,
+                text: lyricText,
+                words: parseWords(lyricText)
+            ))
         }
         return result.sorted { ($0.time ?? 0) < ($1.time ?? 0) }
     }
@@ -298,7 +399,7 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
             lyricsTask?.cancel()
             lyricsTask = Task {
                 do {
-                    let result = try await LRCLIBService.fetch(song)
+                    let result = try await LyricsService.fetch(song, duration: nextPlayer.duration)
                     guard !Task.isCancelled, currentSong?.id == song.id else { return }
                     lyricLines = result.lines
                     lyricCatalogDuration = result.duration
@@ -1034,7 +1135,9 @@ private struct VinylPlayerView: View {
         let scale = player.duration > 0 && player.lyricCatalogDurationForDisplay > 0
             ? player.lyricCatalogDurationForDisplay / player.duration : 1
         let catalogTime = player.currentTime * scale
-        let activeWord = line.words.lastIndex(where: { $0.time <= catalogTime })
+        let activeWord = line.words.firstIndex(where: { word in
+            word.time <= catalogTime && (word.end.map { catalogTime < $0 } ?? false)
+        }) ?? line.words.lastIndex(where: { $0.time <= catalogTime })
         return line.words.enumerated().reduce(Text("")) { result, item in
             let color: Color
             if item.offset == activeWord {
