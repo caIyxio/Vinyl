@@ -194,7 +194,7 @@
 
 /* Begin XCConfigurationList section */
     A80000000000000000000001 /* Build configuration list for PBXProject */ = {isa = XCConfigurationList; buildConfigurations = (A70000000000000000000001, A70000000000000000000002, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-    A80000000000000000000002 /* Build configuration list for PBXNativeTarget */ = {isa = XCConfigurationList; buildConfigurations = (A70000000000000000000000003, A70000000000000000000004, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+    A80000000000000000000002 /* Build configuration list for PBXNativeTarget */ = {isa = XCConfigurationList; buildConfigurations = (A70000000000000000000003, A70000000000000000000004, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A80000000000000000000003 /* Extension Build Configuration list */ = {isa = XCConfigurationList; buildConfigurations = (A70000000000000000000005, A70000000000000000000006, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
   };
