@@ -690,7 +690,7 @@ private struct VinylPlayerView: View {
             trackInformation(compact: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if !player.lyricsLoaded { playbackProgress(compact: false) }
+            playbackProgress(compact: false)
 
             playbackControls
                 .padding(.top, 28)
@@ -840,8 +840,8 @@ private struct VinylPlayerView: View {
     private var portraitLyricOverlay: some View {
         let active = player.activeLyricIndex
         let visible = active >= 0
-            ? Array(player.lyricLines.enumerated().filter { $0.offset == active || $0.offset == active + 1 })
-            : Array(player.lyricLines.prefix(2).enumerated())
+            ? Array(player.lyricLines.enumerated().filter { $0.offset == active - 1 || $0.offset == active || $0.offset == active + 1 })
+            : Array(player.lyricLines.prefix(3).enumerated())
         return VStack(alignment: .leading, spacing: 5) {
             ForEach(visible, id: \.element.id) { index, line in
                 Text(line.text)
@@ -868,17 +868,28 @@ private struct VinylPlayerView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(player.lyricLines.enumerated()), id: \.element.id) { index, line in
-                        Text(line.text)
-                            .font(.custom("PlusJakartaSans-Bold", size: 17))
-                            .foregroundColor(.white.opacity(index == active ? 1 : 0.48))
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .blur(radius: index == active ? 0 : 2.5)
-                            .scaleEffect(index == active ? 1 : 0.86, anchor: .leading)
-                            .opacity(index == active ? 1 : (index < active ? 0.34 : 0.48))
-                            .animation(.easeInOut(duration: 0.42), value: active)
-                            .id(index)
+                        Button {
+                            guard let lyricTime = line.time,
+                                  player.duration > 0,
+                                  player.lyricLines.contains(where: { $0.time != nil }) else { return }
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            let scale = player.duration / max(player.lyricLines.last(where: { $0.time != nil })?.time ?? player.duration, 1)
+                            player.seek(to: lyricTime * scale)
+                        } label: {
+                            Text(line.text)
+                                .font(.custom("PlusJakartaSans-Bold", size: 17))
+                                .foregroundColor(.white.opacity(index == active ? 1 : 0.48))
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .blur(radius: index == active ? 0 : 2.5)
+                                .scaleEffect(index == active ? 1 : 0.86, anchor: .leading)
+                                .opacity(index == active ? 1 : (index < active ? 0.34 : 0.48))
+                                .animation(.easeInOut(duration: 0.42), value: active)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(line.time == nil)
+                        .id(index)
                     }
                 }.padding(.vertical, 8)
             }
