@@ -329,40 +329,15 @@ private struct SignedInView: View {
                 .background(background.ignoresSafeArea())
                 .offset(x: sidebarWidth * 0.42 * sidebarProgress)
                 .overlay {
-                    Color.black
-                        .opacity(0.38 * sidebarProgress)
-                        .allowsHitTesting(false)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if isSidebarOpen {
-                        closeSidebar()
+                    if sidebarProgress > 0.001 {
+                        Color.black
+                            .opacity(0.38 * sidebarProgress)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                closeSidebar()
+                            }
                     }
                 }
-                .gesture(
-                    DragGesture(minimumDistance: 2)
-                        .onChanged { value in
-                            if !isDraggingSidebar {
-                                isDraggingSidebar = true
-                                sidebarDragStartProgress = sidebarProgress
-                            }
-                            sidebarProgress = min(max(
-                                sidebarDragStartProgress + value.translation.width / sidebarWidth,
-                                0
-                            ), 1)
-                        }
-                        .onEnded { value in
-                            isDraggingSidebar = false
-                            let projectedProgress = min(max(
-                                sidebarDragStartProgress + value.predictedEndTranslation.width / sidebarWidth,
-                                0
-                            ), 1)
-                            let shouldOpen = projectedProgress > 0.5
-                            withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
-                                sidebarProgress = shouldOpen ? 1 : 0
-                            }
-                        }
-                )
 
                 AccountSidebarView(
                     width: sidebarWidth,
@@ -380,6 +355,40 @@ private struct SignedInView: View {
                 .frame(width: sidebarWidth, height: geometry.size.height)
                 .offset(x: -sidebarWidth * (1 - sidebarProgress))
                 .zIndex(2)
+
+                // Keep drawer gestures off the TabView so its tab bar remains tappable.
+                if sidebarProgress < 0.001 {
+                    Color.clear
+                        .frame(width: 26)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 8)
+                                .onChanged { value in
+                                    guard value.translation.width > 0,
+                                          abs(value.translation.width) > abs(value.translation.height) else { return }
+                                    if !isDraggingSidebar {
+                                        isDraggingSidebar = true
+                                        sidebarDragStartProgress = sidebarProgress
+                                    }
+                                    sidebarProgress = min(max(
+                                        sidebarDragStartProgress + value.translation.width / sidebarWidth,
+                                        0
+                                    ), 1)
+                                }
+                                .onEnded { value in
+                                    isDraggingSidebar = false
+                                    let projectedProgress = min(max(
+                                        sidebarDragStartProgress + value.predictedEndTranslation.width / sidebarWidth,
+                                        0
+                                    ), 1)
+                                    withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
+                                        sidebarProgress = projectedProgress > 0.5 ? 1 : 0
+                                    }
+                                }
+                        )
+                        .zIndex(3)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(background.ignoresSafeArea())
