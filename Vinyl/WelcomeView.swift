@@ -368,7 +368,7 @@ private struct SignedInView: View {
                     width: sidebarWidth,
                     safeAreaInsets: geometry.safeAreaInsets,
                     onSelect: { page in
-                        if page == .logOut || page == .switchAccounts {
+                        if page == .logOut {
                             closeSidebar()
                             Task { await auth.signOut() }
                         } else {
@@ -636,21 +636,27 @@ private struct SidebarDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
-                Text(detailText)
-                    .font(.custom("PlusJakartaSans-Regular", size: 14))
-                    .foregroundColor(.white.opacity(0.65))
-                    .multilineTextAlignment(.center)
-                    .padding(28)
-            }
-            .navigationTitle(page.rawValue)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .font(.custom("PlusJakartaSans-SemiBold", size: 14))
+        Group {
+            if page == .switchAccounts {
+                AccountSwitcherView()
+            } else {
+                NavigationView {
+                    ZStack {
+                        Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
+                        Text(detailText)
+                            .font(.custom("PlusJakartaSans-Regular", size: 14))
+                            .foregroundColor(.white.opacity(0.65))
+                            .multilineTextAlignment(.center)
+                            .padding(28)
+                    }
+                    .navigationTitle(page.rawValue)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("Done") { dismiss() }
+                                .font(.custom("PlusJakartaSans-SemiBold", size: 14))
+                        }
+                    }
                 }
             }
         }
@@ -668,5 +674,156 @@ private struct SidebarDetailView: View {
         case .switchAccounts: return ""
         case .logOut: return ""
         }
+    }
+}
+
+private struct AccountSwitcherView: View {
+    @EnvironmentObject private var auth: SupabaseAuth
+    @Environment(\.dismiss) private var dismiss
+    @State private var isSwitching = false
+    @State private var errorMessage: String?
+
+    private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                background.ignoresSafeArea()
+
+                ScrollView {
+                    VStack(spacing: 10) {
+                        ForEach(auth.savedAccounts) { account in
+                            accountRow(account)
+                        }
+
+                        if auth.savedAccounts.isEmpty {
+                            Text("No saved accounts on this device.")
+                                .font(.custom("PlusJakartaSans-Regular", size: 13))
+                                .foregroundColor(.white.opacity(0.55))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 28)
+                        }
+
+                        if let errorMessage {
+                            Text(errorMessage)
+                                .font(.custom("PlusJakartaSans-Regular", size: 12))
+                                .foregroundColor(.red.opacity(0.9))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 4)
+                        }
+
+                        Button {
+                            auth.prepareToAddAccount()
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .frame(width: 42, height: 42)
+                                    .background(.white.opacity(0.09))
+                                    .clipShape(Circle())
+                                Text("Add account")
+                                    .font(.custom("PlusJakartaSans-SemiBold", size: 14))
+                                Spacer()
+                            }
+                            .foregroundColor(.white)
+                            .padding(12)
+                            .background(.white.opacity(0.055))
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isSwitching)
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("Switch accounts")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 14))
+                }
+            }
+            .overlay {
+                if isSwitching {
+                    ProgressView("Switching account…")
+                        .font(.custom("PlusJakartaSans-Regular", size: 13))
+                        .padding(18)
+                        .background(.ultraThinMaterial)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+            }
+        }
+    }
+
+    private func accountRow(_ account: SupabaseAuth.SavedAccount) -> some View {
+        Button {
+            guard account.id != auth.activeAccountID, !isSwitching else { return }
+            isSwitching = true
+            errorMessage = nil
+            Task {
+                do {
+                    try await auth.switchAccount(to: account.id)
+                    dismiss()
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+                isSwitching = false
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if let url = account.avatarURL {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            accountFallback
+                        }
+                    } else {
+                        accountFallback
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .clipShape(Circle())
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(account.email?.components(separatedBy: "@").first ?? "Vinyl account")
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 14))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(account.email ?? "Saved on this device")
+                        .font(.custom("PlusJakartaSans-Regular", size: 12))
+                        .foregroundColor(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                if account.id == auth.activeAccountID {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 19))
+                        .foregroundColor(.white)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.38))
+                }
+            }
+            .padding(12)
+            .background(.white.opacity(account.id == auth.activeAccountID ? 0.11 : 0.055))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isSwitching || account.id == auth.activeAccountID)
+    }
+
+    private var accountFallback: some View {
+        Image(systemName: "person.crop.circle.fill")
+            .resizable()
+            .scaledToFit()
+            .foregroundColor(.white.opacity(0.78))
+            .padding(2)
     }
 }
