@@ -75,7 +75,7 @@
       path = Vinyl;
       sourceTree = "<group>";
     };
-    A40000000000000000000004 /* VinylLiveActivity */ = { isa = PBXGroup; children = (A20000000000000000000012 /* VinylLiveActivity.swift */, ); path = VinylLiveActivity; sourceTree = "<group>"; };
+    A40000000000000000000004 /* VinylLiveActivity */ = { isa = PBXGroup; children = (A20000000000000000000012 /* VinylLiveActivity.swift */, ); path = ../VinylLiveActivity; sourceTree = "<group>"; };
     A40000000000000000000003 /* Products */ = {
       isa = PBXGroup;
       children = (A20000000000000000000008 /* Vinyl.app */, A20000000000000000000013 /* VinylLiveActivityExtension.appex */, );
