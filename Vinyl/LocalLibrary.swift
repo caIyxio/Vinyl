@@ -313,7 +313,7 @@ struct LocalLibraryHomeView: View {
                     .zIndex(2)
             }
             if player.isExpanded {
-                VinylPlayerView(player: player, artworkNamespace: artworkNamespace)
+                VinylPlayerView(player: player, artworkNamespace: artworkNamespace, safeAreaTop: safeAreaTop)
                     .zIndex(3)
                     .transition(.asymmetric(
                         insertion: .scale(scale: 0.96, anchor: .bottom).combined(with: .opacity),
@@ -533,6 +533,7 @@ private struct YourVinylPlaylistView: View {
 private struct VinylPlayerView: View {
     @ObservedObject var player: LocalAudioPlayer
     let artworkNamespace: Namespace.ID
+    let safeAreaTop: CGFloat
     @State private var sliderValue: Double = 0
 
     private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
@@ -549,10 +550,9 @@ private struct VinylPlayerView: View {
                             .foregroundColor(.white.opacity(0.85)).frame(width: 40, height: 40)
                     }.buttonStyle(.plain)
                     Spacer()
-                    Text("NOW PLAYING")
-                        .font(.custom("PlusJakartaSans-SemiBold", size: 10))
-                        .tracking(1.5)
-                        .foregroundColor(.white.opacity(0.45))
+                    Text("Now playing")
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 12))
+                        .foregroundColor(.white.opacity(0.58))
                     Spacer()
                     Button {
                         player.stop()
@@ -650,7 +650,7 @@ private struct VinylPlayerView: View {
                 Spacer(minLength: 24)
             }
             .padding(.horizontal, 26)
-            .padding(.top, 20)
+            .padding(.top, safeAreaTop + 12)
             .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
