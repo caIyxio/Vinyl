@@ -662,7 +662,11 @@ private struct VinylPlayerView: View {
 
             ZStack {
                 artworkView
-                if player.lyricsLoaded { lyricOverlay(landscape: false).padding(18) }
+                if player.lyricsLoaded {
+                    portraitLyricOverlay
+                        .padding(16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                }
             }
             .frame(maxWidth: 300)
             .aspectRatio(1, contentMode: .fit)
@@ -691,8 +695,8 @@ private struct VinylPlayerView: View {
     private func landscapeLayout(size: CGSize) -> some View {
         HStack(alignment: .center, spacing: 38) {
             artworkView
-                .frame(width: min(size.height * 0.46, size.width * 0.25),
-                       height: min(size.height * 0.46, size.width * 0.25))
+                .frame(width: min(size.height * (player.lyricsLoaded ? 0.54 : 0.46), size.width * (player.lyricsLoaded ? 0.29 : 0.25)),
+                       height: min(size.height * (player.lyricsLoaded ? 0.54 : 0.46), size.width * (player.lyricsLoaded ? 0.29 : 0.25)))
                 .aspectRatio(1, contentMode: .fit)
 
             VStack(alignment: .leading, spacing: 0) {
@@ -700,13 +704,13 @@ private struct VinylPlayerView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if player.lyricsLoaded {
-                    lyricOverlay(landscape: true).frame(maxWidth: 420, maxHeight: 118, alignment: .leading).padding(.top, 7)
+                    lyricOverlay(landscape: true).frame(maxWidth: 500, maxHeight: 158, alignment: .leading).padding(.top, 12)
                 } else {
                     playbackProgress(compact: true).frame(maxWidth: 420, alignment: .leading).padding(.top, 5)
                 }
 
-                landscapePlaybackControls
-                    .padding(.top, 8)
+                landscapePlaybackControls(large: player.lyricsLoaded)
+                    .padding(.top, player.lyricsLoaded ? 14 : 8)
 
                 errorLabel
             }
@@ -786,11 +790,11 @@ private struct VinylPlayerView: View {
     private func trackInformation(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 6) {
             Text(player.currentSong?.title ?? "Nothing playing")
-                .font(.custom("PlusJakartaSans-Bold", size: compact ? 17 : 22))
+                .font(.custom("PlusJakartaSans-Bold", size: compact ? (player.lyricsLoaded ? 21 : 17) : 22))
                 .foregroundColor(.white)
                 .lineLimit(1)
             Text(player.currentSong?.artist ?? "Choose a song from Your Vinyl")
-                .font(.custom("PlusJakartaSans-Regular", size: compact ? 11 : 14))
+                .font(.custom("PlusJakartaSans-Regular", size: compact ? (player.lyricsLoaded ? 14 : 11) : 14))
                 .foregroundColor(.white.opacity(0.58))
                 .lineLimit(1)
         }
@@ -820,49 +824,79 @@ private struct VinylPlayerView: View {
         .padding(.top, compact ? 1 : 12)
     }
 
+    private var portraitLyricOverlay: some View {
+        let active = player.activeLyricIndex
+        let visible = active >= 0
+            ? Array(player.lyricLines.enumerated().filter { $0.offset == active || $0.offset == active + 1 })
+            : Array(player.lyricLines.prefix(2).enumerated())
+        return VStack(alignment: .leading, spacing: 5) {
+            ForEach(visible, id: \.element.id) { index, line in
+                Text(line.text)
+                    .font(.custom("PlusJakartaSans-Bold", size: 15))
+                    .foregroundColor(.white.opacity(index == active ? 1 : 0.72))
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .blur(radius: index == active || active < 0 ? 0 : 4)
+                    .opacity(index == active || active < 0 ? 1 : 0.62)
+                    .animation(.easeInOut(duration: 0.48), value: active)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+            LinearGradient(colors: [.clear, .black.opacity(0.42)], startPoint: .top, endPoint: .bottom)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        )
+        .allowsHitTesting(false)
+    }
+
     private func lyricOverlay(landscape: Bool) -> some View {
         let active = player.activeLyricIndex
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: landscape ? .leading : .center, spacing: landscape ? 10 : 13) {
+                VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(player.lyricLines.enumerated()), id: \.element.id) { index, line in
                         Text(line.text)
-                            .font(.custom("PlusJakartaSans-Bold", size: landscape ? 15 : 17))
+                            .font(.custom("PlusJakartaSans-Bold", size: 17))
                             .foregroundColor(.white.opacity(index == active ? 1 : 0.48))
-                            .multilineTextAlignment(landscape ? .leading : .center)
+                            .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: landscape ? .leading : .center)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .blur(radius: index == active ? 0 : 2.5)
+                            .animation(.easeInOut(duration: 0.42), value: active)
                             .id(index)
                     }
-                }.padding(.vertical, 8).padding(.horizontal, landscape ? 0 : 3)
+                }.padding(.vertical, 8)
             }
             .onChange(of: active) { next in
                 guard next >= 0 else { return }
-                withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(next, anchor: .center) }
+                withAnimation(.easeInOut(duration: 0.42)) { proxy.scrollTo(next, anchor: .center) }
             }
             .onAppear { if active >= 0 { proxy.scrollTo(active, anchor: .center) } }
         }
     }
 
-    private var landscapePlaybackControls: some View {
-        HStack(spacing: 25) {
+    private func landscapePlaybackControls(large: Bool) -> some View {
+        HStack(spacing: large ? 34 : 25) {
             Button { player.playPrevious() } label: {
                 Image(systemName: "backward.end.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 28, height: 28)
+                    .font(.system(size: large ? 19 : 15, weight: .semibold))
+                    .frame(width: large ? 38 : 28, height: large ? 38 : 28)
                     .contentShape(Rectangle())
             }
             Button { player.togglePlayback() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: large ? 18 : 14, weight: .bold))
                     .foregroundColor(background)
-                    .frame(width: 34, height: 34)
+                    .frame(width: large ? 46 : 34, height: large ? 46 : 34)
                     .background(Color.white, in: Circle())
             }
             Button { player.playNext() } label: {
                 Image(systemName: "forward.end.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 28, height: 28)
+                    .font(.system(size: large ? 19 : 15, weight: .semibold))
+                    .frame(width: large ? 38 : 28, height: large ? 38 : 28)
                     .contentShape(Rectangle())
             }
         }
