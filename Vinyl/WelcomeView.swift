@@ -306,24 +306,25 @@ private struct SignedInView: View {
             let sidebarWidth = geometry.size.width * 0.70
             ZStack(alignment: .leading) {
                 TabView(selection: $selectedTab) {
-                    tabRoot(sidebarWidth: sidebarWidth)
+                    tabRoot(sidebarWidth: sidebarWidth, topInset: geometry.safeAreaInsets.top)
                         .tabItem { Label("Home", systemImage: "house") }
                         .tag(0)
 
-                    tabRoot(sidebarWidth: sidebarWidth)
+                    tabRoot(sidebarWidth: sidebarWidth, topInset: geometry.safeAreaInsets.top)
                         .tabItem { Label("Search", systemImage: "magnifyingglass") }
                         .tag(1)
 
-                    LocalLibraryHomeView()
+                    LocalLibraryHomeView(safeAreaTop: geometry.safeAreaInsets.top)
                         .tabItem { Label("Library", systemImage: "music.note.list") }
                         .tag(2)
 
-                    tabRoot(sidebarWidth: sidebarWidth)
+                    tabRoot(sidebarWidth: sidebarWidth, topInset: geometry.safeAreaInsets.top)
                         .tabItem { Label("Create", systemImage: "plus") }
                         .tag(3)
                 }
                 .tint(.white)
                 .background(background.ignoresSafeArea())
+                .ignoresSafeArea(.container, edges: .all)
                 .offset(x: sidebarWidth * 0.42 * sidebarProgress)
                 .overlay {
                     if sidebarProgress > 0.001 {
@@ -412,6 +413,14 @@ private struct SignedInView: View {
             UITabBar.appearance().standardAppearance = appearance
             UITabBar.appearance().scrollEdgeAppearance = appearance
 
+            let navigationAppearance = UINavigationBarAppearance()
+            navigationAppearance.configureWithTransparentBackground()
+            navigationAppearance.titleTextAttributes = [.font: UIFont(name: "PlusJakartaSans-SemiBold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold), .foregroundColor: UIColor.white]
+            navigationAppearance.largeTitleTextAttributes = [.font: UIFont(name: "PlusJakartaSans-SemiBold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold), .foregroundColor: UIColor.white]
+            UINavigationBar.appearance().standardAppearance = navigationAppearance
+            UINavigationBar.appearance().scrollEdgeAppearance = navigationAppearance
+            UINavigationBar.appearance().compactAppearance = navigationAppearance
+
             let navigationFont = UIFont(name: "PlusJakartaSans-SemiBold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
             UINavigationBar.appearance().titleTextAttributes = [.font: navigationFont, .foregroundColor: UIColor.white]
             UINavigationBar.appearance().largeTitleTextAttributes = [.font: navigationFont, .foregroundColor: UIColor.white]
@@ -429,7 +438,7 @@ private struct SignedInView: View {
         }
     }
 
-    private func tabRoot(sidebarWidth: CGFloat) -> some View {
+    private func tabRoot(sidebarWidth: CGFloat, topInset: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack {
                 Button {
@@ -447,7 +456,7 @@ private struct SignedInView: View {
                 Spacer()
             }
             .padding(.horizontal, 20)
-            .padding(.top, 10)
+            .padding(.top, topInset + 10)
 
             Spacer()
         }
