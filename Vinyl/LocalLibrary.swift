@@ -10,6 +10,7 @@ struct LocalSong: Identifiable {
     let url: URL
     let title: String
     let artist: String
+    let album: String?
     let artwork: UIImage?
 }
 
@@ -61,14 +62,75 @@ private final class LocalMusicLibrary: ObservableObject {
             ?? url.deletingPathExtension().lastPathComponent
         let artist = metadata.first(where: { $0.commonKey == .commonKeyArtist })?.stringValue
             ?? "Unknown Artist"
+        let album = metadata.first(where: { $0.commonKey == .commonKeyAlbumName })?.stringValue
         let artworkData = metadata.first(where: { $0.commonKey == .commonKeyArtwork })?.dataValue
         return LocalSong(
             id: url.lastPathComponent,
             url: url,
             title: title,
             artist: artist,
+            album: album,
             artwork: artworkData.flatMap(UIImage.init(data:))
         )
+    }
+}
+
+private struct LRCLIBRecord: Decodable {
+    let id: Int
+    let trackName: String
+    let artistName: String
+    let albumName: String?
+    let duration: Double
+    let instrumental: Bool?
+    let plainLyrics: String?
+    let syncedLyrics: String?
+}
+
+private struct VinylLyricLine: Identifiable {
+    let id: Int
+    let time: TimeInterval?
+    let text: String
+}
+
+private enum LRCLIBService {
+    static func fetch(_ song: LocalSong) async throws -> (lines: [VinylLyricLine], duration: Double) {
+        var c = URLComponents(string: "https://lrclib.net/api/search")!
+        c.queryItems = [URLQueryItem(name: "track_name", value: song.title), URLQueryItem(name: "artist_name", value: song.artist)]
+        var request = URLRequest(url: c.url!)
+        request.setValue("Vinyl/1.0 (https://github.com/caIyxio/Vinyl)", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let records = try JSONDecoder().decode([LRCLIBRecord].self, from: data)
+        let title = normalize(song.title), artist = normalize(song.artist)
+        let exact = records.filter { normalize($0.trackName) == title && normalize($0.artistName) == artist }
+        let candidates = exact.isEmpty ? records : exact
+        guard let record = candidates.max(by: { score($0, song) < score($1, song) }), record.instrumental != true else { throw URLError(.fileDoesNotExist) }
+        var lines: [VinylLyricLine] = []
+        if let lrc = record.syncedLyrics { lines = parse(lrc) }
+        if lines.isEmpty, let plain = record.plainLyrics {
+            lines = plain.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated().map { VinylLyricLine(id: $0.offset, time: nil, text: $0.element) }
+        }
+        guard !lines.isEmpty else { throw URLError(.fileDoesNotExist) }
+        return (lines, record.duration)
+    }
+    private static func score(_ r: LRCLIBRecord, _ s: LocalSong) -> Int {
+        (normalize(r.trackName) == normalize(s.title) ? 4 : 0) + (normalize(r.artistName) == normalize(s.artist) ? 4 : 0) + ((s.album != nil && normalize(r.albumName ?? "") == normalize(s.album ?? "")) ? 2 : 0) + (r.syncedLyrics == nil ? 0 : 1)
+    }
+    private static func normalize(_ value: String) -> String {
+        let cleaned = value.lowercased().replacingOccurrences(of: #"\\s*\\((slowed|reverb|slowed \\+ reverb|nightcore|speed up)[^)]*\\)"#, with: "", options: .regularExpression)
+        return cleaned.replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
+    }
+    private static func parse(_ value: String) -> [VinylLyricLine] {
+        let pattern = #"\\[(\\d{1,2}):(\\d{2}(?:\\.\\d{1,3})?)\\]\\s*(.*)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        var result: [VinylLyricLine] = []
+        for line in value.components(separatedBy: .newlines) {
+            let range = NSRange(line.startIndex..., in: line)
+            guard let m = regex.firstMatch(in: line, range: range), let mr = Range(m.range(at: 1), in: line), let sr = Range(m.range(at: 2), in: line), let tr = Range(m.range(at: 3), in: line), let min = Double(line[mr]), let sec = Double(line[sr]) else { continue }
+            result.append(VinylLyricLine(id: result.count, time: min * 60 + sec, text: String(line[tr]).trimmingCharacters(in: .whitespaces)))
+        }
+        return result.sorted { ($0.time ?? 0) < ($1.time ?? 0) }
     }
 }
 
@@ -79,6 +141,8 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
     @Published private(set) var currentTime: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var songs: [LocalSong] = []
+    @Published private(set) var lyricLines: [VinylLyricLine] = []
+    @Published private(set) var lyricsLoaded = false
     @Published var errorMessage: String?
     @Published var isExpanded = false
 
@@ -86,6 +150,8 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
     private var currentIndex: Int = 0
     private var progressTimer: AnyCancellable?
     private var remoteCommandsConfigured = false
+    private var lyricsTask: Task<Void, Never>?
+    private var lyricCatalogDuration: Double = 0
 
     func play(_ song: LocalSong, from library: [LocalSong]) {
         songs = library
@@ -146,6 +212,9 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
         currentTime = 0
         duration = 0
         progressTimer?.cancel()
+        lyricsTask?.cancel()
+        lyricLines = []
+        lyricsLoaded = false
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         if #available(iOS 16.1, *) {
             Task { await VinylPlaybackActivity.end() }
@@ -173,6 +242,22 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
             currentSong = song
             currentTime = 0
             duration = nextPlayer.duration
+            lyricLines = []
+            lyricsLoaded = false
+            lyricsTask?.cancel()
+            lyricsTask = Task {
+                do {
+                    let result = try await LRCLIBService.fetch(song)
+                    guard !Task.isCancelled, currentSong?.id == song.id else { return }
+                    lyricLines = result.lines
+                    lyricCatalogDuration = result.duration
+                    lyricsLoaded = !result.lines.isEmpty
+                } catch {
+                    guard !Task.isCancelled, currentSong?.id == song.id else { return }
+                    lyricLines = []
+                    lyricsLoaded = false
+                }
+            }
             isPlaying = true
             errorMessage = nil
             configureRemoteCommands()
@@ -188,6 +273,14 @@ final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate 
             errorMessage = "Couldn't play this file: \(error.localizedDescription)"
             isPlaying = false
         }
+    }
+
+    var activeLyricIndex: Int {
+        let timed = lyricLines.enumerated().filter { $0.element.time != nil }
+        guard !timed.isEmpty else { return -1 }
+        let scale = lyricCatalogDuration > 0 && duration > 0 ? lyricCatalogDuration / duration : 1
+        let t = currentTime * scale
+        return timed.last(where: { ($0.element.time ?? .greatestFiniteMagnitude) <= t })?.offset ?? timed.first?.offset ?? -1
     }
 
     private func startProgressUpdates() {
@@ -567,16 +660,20 @@ private struct VinylPlayerView: View {
 
             Spacer(minLength: 12)
 
-            artworkView
-                .frame(maxWidth: 300)
-                .aspectRatio(1, contentMode: .fit)
+            ZStack {
+                artworkView
+                if player.lyricsLoaded { lyricOverlay(landscape: false).padding(18) }
+            }
+            .frame(maxWidth: 300)
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
             Spacer(minLength: 28)
 
             trackInformation(compact: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            playbackProgress(compact: false)
+            if !player.lyricsLoaded { playbackProgress(compact: false) }
 
             playbackControls
                 .padding(.top, 28)
@@ -602,9 +699,11 @@ private struct VinylPlayerView: View {
                 trackInformation(compact: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                playbackProgress(compact: true)
-                    .frame(maxWidth: 420, alignment: .leading)
-                    .padding(.top, 5)
+                if player.lyricsLoaded {
+                    lyricOverlay(landscape: true).frame(maxWidth: 420, maxHeight: 118, alignment: .leading).padding(.top, 7)
+                } else {
+                    playbackProgress(compact: true).frame(maxWidth: 420, alignment: .leading).padding(.top, 5)
+                }
 
                 landscapePlaybackControls
                     .padding(.top, 8)
@@ -719,6 +818,30 @@ private struct VinylPlayerView: View {
             .foregroundColor(.white.opacity(0.45))
         }
         .padding(.top, compact ? 1 : 12)
+    }
+
+    private func lyricOverlay(landscape: Bool) -> some View {
+        let active = player.activeLyricIndex
+        return ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: landscape ? .leading : .center, spacing: landscape ? 10 : 13) {
+                    ForEach(Array(player.lyricLines.enumerated()), id: \.element.id) { index, line in
+                        Text(line.text)
+                            .font(.custom("PlusJakartaSans-Bold", size: landscape ? 15 : 17))
+                            .foregroundColor(.white.opacity(index == active ? 1 : 0.48))
+                            .multilineTextAlignment(landscape ? .leading : .center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: landscape ? .leading : .center)
+                            .id(index)
+                    }
+                }.padding(.vertical, 8).padding(.horizontal, landscape ? 0 : 3)
+            }
+            .onChange(of: active) { next in
+                guard next >= 0 else { return }
+                withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(next, anchor: .center) }
+            }
+            .onAppear { if active >= 0 { proxy.scrollTo(active, anchor: .center) } }
+        }
     }
 
     private var landscapePlaybackControls: some View {
