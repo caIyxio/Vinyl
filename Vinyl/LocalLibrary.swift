@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 import AVFoundation
 import UniformTypeIdentifiers
+import MediaPlayer
+import Combine
 
-// Imported audio is copied into the app sandbox; playback controls are added with the player UI.
 private struct LocalSong: Identifiable {
     let id: String
     let url: URL
@@ -25,7 +26,7 @@ private final class LocalMusicLibrary: ObservableObject {
             options: [.skipsHiddenFiles]
         )) ?? []
         songs = urls
-            .filter { ["mp3", "m4a", "aac", "wav", "aiff", "aif", "alac", "flac"].contains($0.pathExtension.lowercased()) }
+            .filter { ["mp3", "m4a", "aac", "wav", "aiff", "aif", "alac"].contains($0.pathExtension.lowercased()) }
             .map(makeSong)
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
@@ -61,104 +62,287 @@ private final class LocalMusicLibrary: ObservableObject {
         let artist = metadata.first(where: { $0.commonKey == .commonKeyArtist })?.stringValue
             ?? "Unknown Artist"
         let artworkData = metadata.first(where: { $0.commonKey == .commonKeyArtwork })?.dataValue
-        let artwork = artworkData.flatMap(UIImage.init(data:))
-        return LocalSong(id: url.lastPathComponent, url: url, title: title, artist: artist, artwork: artwork)
+        return LocalSong(
+            id: url.lastPathComponent,
+            url: url,
+            title: title,
+            artist: artist,
+            artwork: artworkData.flatMap(UIImage.init(data:))
+        )
+    }
+}
+
+@MainActor
+private final class LocalAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    @Published private(set) var currentSong: LocalSong?
+    @Published private(set) var isPlaying = false
+    @Published private(set) var currentTime: TimeInterval = 0
+    @Published private(set) var duration: TimeInterval = 0
+    @Published private(set) var songs: [LocalSong] = []
+    @Published var errorMessage: String?
+
+    private var audioPlayer: AVAudioPlayer?
+    private var currentIndex: Int = 0
+    private var progressTimer: AnyCancellable?
+    private var remoteCommandsConfigured = false
+
+    func play(_ song: LocalSong, from library: [LocalSong]) {
+        songs = library
+        guard let index = library.firstIndex(where: { $0.id == song.id }) else { return }
+        currentIndex = index
+        startCurrentSong()
+    }
+
+    func togglePlayback() {
+        guard let audioPlayer else { return }
+        if audioPlayer.isPlaying {
+            audioPlayer.pause()
+            isPlaying = false
+            updateNowPlaying()
+            updateLiveActivity()
+        } else {
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+                audioPlayer.play()
+                isPlaying = true
+                updateNowPlaying()
+                updateLiveActivity()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func seek(to value: Double) {
+        guard let audioPlayer else { return }
+        audioPlayer.currentTime = min(max(value, 0), audioPlayer.duration)
+        currentTime = audioPlayer.currentTime
+        updateNowPlaying()
+    }
+
+    func playNext() {
+        guard !songs.isEmpty else { return }
+        currentIndex = (currentIndex + 1) % songs.count
+        startCurrentSong()
+    }
+
+    func playPrevious() {
+        guard !songs.isEmpty else { return }
+        if currentTime > 3 {
+            seek(to: 0)
+        } else {
+            currentIndex = (currentIndex - 1 + songs.count) % songs.count
+            startCurrentSong()
+        }
+    }
+
+    func stop() {
+        audioPlayer?.stop()
+        audioPlayer = nil
+        isPlaying = false
+        currentSong = nil
+        currentTime = 0
+        duration = 0
+        progressTimer?.cancel()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        if #available(iOS 16.1, *) {
+            Task { await VinylPlaybackActivity.end() }
+        }
+    }
+
+    private func startCurrentSong() {
+        guard songs.indices.contains(currentIndex) else { return }
+        let song = songs[currentIndex]
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+
+            audioPlayer?.stop()
+            let nextPlayer = try AVAudioPlayer(contentsOf: song.url)
+            nextPlayer.delegate = self
+            nextPlayer.prepareToPlay()
+            guard nextPlayer.play() else {
+                throw NSError(domain: "VinylPlayback", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "This audio file couldn't be played."
+                ])
+            }
+            audioPlayer = nextPlayer
+            currentSong = song
+            currentTime = 0
+            duration = nextPlayer.duration
+            isPlaying = true
+            errorMessage = nil
+            configureRemoteCommands()
+            updateNowPlaying()
+            startProgressUpdates()
+            if #available(iOS 16.1, *) {
+                Task {
+                    await VinylPlaybackActivity.end()
+                    await VinylPlaybackActivity.start(songID: song.id, title: song.title, artist: song.artist)
+                }
+            }
+        } catch {
+            errorMessage = "Couldn't play this file: \(error.localizedDescription)"
+            isPlaying = false
+        }
+    }
+
+    private func startProgressUpdates() {
+        progressTimer?.cancel()
+        progressTimer = Timer.publish(every: 0.35, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                guard let self, let player = self.audioPlayer else { return }
+                self.currentTime = player.currentTime
+                self.isPlaying = player.isPlaying
+                self.updateNowPlaying()
+            }
+    }
+
+    private func configureRemoteCommands() {
+        guard !remoteCommandsConfigured else { return }
+        remoteCommandsConfigured = true
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.isPlaying else { return }
+                self.togglePlayback()
+            }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isPlaying else { return }
+                self.togglePlayback()
+            }
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.playNext() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.playPrevious() }
+            return .success
+        }
+    }
+
+    private func updateNowPlaying() {
+        guard let song = currentSong else { return }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: song.title,
+            MPMediaItemPropertyArtist: song.artist,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
+            MPMediaItemPropertyPlaybackDuration: duration,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+        ]
+        if let artwork = song.artwork {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: artwork.size) { _ in artwork }
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func updateLiveActivity() {
+        guard let song = currentSong else { return }
+        if #available(iOS 16.1, *) {
+            Task {
+                await VinylPlaybackActivity.update(title: song.title, artist: song.artist, isPlaying: isPlaying)
+            }
+        }
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        playNext()
+    }
+
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        errorMessage = error?.localizedDescription ?? "The audio file couldn't be decoded."
+        isPlaying = false
     }
 }
 
 struct LocalLibraryHomeView: View {
     @StateObject private var library = LocalMusicLibrary()
+    @StateObject private var player = LocalAudioPlayer()
+    @State private var showingPlayer = false
+
+    private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Your library")
-                                .font(.custom("PlusJakartaSans-Bold", size: 29))
-                                .foregroundColor(.white)
-                            Text("Your music, kept on this device.")
-                                .font(.custom("PlusJakartaSans-Regular", size: 13))
-                                .foregroundColor(.white.opacity(0.56))
-                        }
-                        NavigationLink(destination: YourVinylPlaylistView(library: library)) {
-                                HStack(spacing: 15) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                            .fill(LinearGradient(colors: [
-                                                Color(red: 43.0 / 255.0, green: 27.0 / 255.0, blue: 74.0 / 255.0),
-                                                Color(red: 232.0 / 255.0, green: 85.0 / 255.0, blue: 74.0 / 255.0)
-                                            ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        Image(systemName: "music.note")
-                                            .font(.system(size: 25, weight: .medium))
-                                            .foregroundColor(.white)
-                                    }
-                                    .frame(width: 66, height: 66)
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text("Your Vinyl")
-                                            .font(.custom("PlusJakartaSans-SemiBold", size: 16))
-                                            .foregroundColor(.white)
-                                        Text("\(library.songs.count) songs · On this device")
-                                            .font(.custom("PlusJakartaSans-Regular", size: 12))
-                                            .foregroundColor(.white.opacity(0.55))
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(.white.opacity(0.4))
-                                }
-                                .padding(14)
-                                .background(.white.opacity(0.065))
-                                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
+        ZStack {
+            background.ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Your library")
+                            .font(.custom("PlusJakartaSans-Bold", size: 29))
+                            .foregroundColor(.white)
+                        Text("Your music, kept on this device.")
+                            .font(.custom("PlusJakartaSans-Regular", size: 13))
+                            .foregroundColor(.white.opacity(0.56))
                     }
-                    .padding(20)
+
+                    NavigationLink(destination: YourVinylPlaylistView(library: library, player: player)) {
+                        HStack(spacing: 15) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Your Vinyl")
+                                    .font(.custom("PlusJakartaSans-SemiBold", size: 17))
+                                    .foregroundColor(.white)
+                                Text("\(library.songs.count) songs · On this device")
+                                    .font(.custom("PlusJakartaSans-Regular", size: 12))
+                                    .foregroundColor(.white.opacity(0.55))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.4))
+                        }
+                        .padding(18)
+                        .background(.white.opacity(0.065))
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
+                .padding(20)
             }
-            .navigationBarHidden(true)
         }
         .onAppear { library.refresh() }
+        .sheet(isPresented: $showingPlayer) {
+            VinylPlayerView(player: player)
+                .preferredColorScheme(.dark)
+        }
         .environment(\.font, .custom("PlusJakartaSans-Regular", size: 14))
     }
 }
 
 private struct YourVinylPlaylistView: View {
     @ObservedObject var library: LocalMusicLibrary
+    @ObservedObject var player: LocalAudioPlayer
     @State private var showingImporter = false
+    @State private var showingPlayer = false
     @State private var importError: String?
+
+    private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
 
     var body: some View {
         ZStack {
-            Color(red: 0.08, green: 0.06, blue: 0.12).ignoresSafeArea()
+            background.ignoresSafeArea()
             VStack(spacing: 0) {
-                HStack(spacing: 15) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(LinearGradient(colors: [
-                                Color(red: 43/255, green: 27/255, blue: 74/255),
-                                Color(red: 232/255, green: 85/255, blue: 74/255)
-                            ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        Image(systemName: "music.note")
-                            .font(.system(size: 34, weight: .medium))
-                            .foregroundColor(.white)
-                    }
-                    .frame(width: 104, height: 104)
+                HStack {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("PLAYLIST")
                             .font(.custom("PlusJakartaSans-SemiBold", size: 10))
                             .tracking(1.4)
                             .foregroundColor(.white.opacity(0.48))
                         Text("Your Vinyl")
-                            .font(.custom("PlusJakartaSans-Bold", size: 25))
+                            .font(.custom("PlusJakartaSans-Bold", size: 27))
                             .foregroundColor(.white)
                         Text("\(library.songs.count) songs")
                             .font(.custom("PlusJakartaSans-Regular", size: 12))
                             .foregroundColor(.white.opacity(0.58))
                     }
-                    Spacer(minLength: 0)
+                    Spacer()
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -169,9 +353,7 @@ private struct YourVinylPlaylistView: View {
                         .font(.custom("PlusJakartaSans-SemiBold", size: 16))
                         .foregroundColor(.white)
                     Spacer()
-                    Button {
-                        showingImporter = true
-                    } label: {
+                    Button { showingImporter = true } label: {
                         Label("Add songs", systemImage: "plus")
                             .font(.custom("PlusJakartaSans-SemiBold", size: 12))
                             .foregroundColor(.white)
@@ -207,46 +389,60 @@ private struct YourVinylPlaylistView: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(library.songs) { song in
-                                HStack(spacing: 13) {
-                                    Group {
-                                        if let artwork = song.artwork {
-                                            Image(uiImage: artwork)
-                                                .resizable()
-                                                .scaledToFill()
-                                        } else {
-                                            ZStack {
+                                Button {
+                                    player.play(song, from: library.songs)
+                                    showingPlayer = true
+                                } label: {
+                                    HStack(spacing: 13) {
+                                        Group {
+                                            if let artwork = song.artwork {
+                                                Image(uiImage: artwork)
+                                                    .resizable()
+                                                    .scaledToFill()
+                                            } else {
                                                 RoundedRectangle(cornerRadius: 9)
                                                     .fill(.white.opacity(0.08))
-                                                Image(systemName: "music.note")
-                                                    .font(.system(size: 18))
-                                                    .foregroundColor(.white.opacity(0.55))
+                                                    .overlay {
+                                                        Image(systemName: "waveform")
+                                                            .font(.system(size: 17))
+                                                            .foregroundColor(.white.opacity(0.48))
+                                                    }
                                             }
                                         }
-                                    }
-                                    .frame(width: 48, height: 48)
-                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                        .frame(width: 48, height: 48)
+                                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(song.title)
-                                            .font(.custom("PlusJakartaSans-SemiBold", size: 13))
-                                            .foregroundColor(.white)
-                                            .lineLimit(1)
-                                        Text(song.artist)
-                                            .font(.custom("PlusJakartaSans-Regular", size: 11))
-                                            .foregroundColor(.white.opacity(0.55))
-                                            .lineLimit(1)
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(song.title)
+                                                .font(.custom("PlusJakartaSans-SemiBold", size: 13))
+                                                .foregroundColor(.white)
+                                                .lineLimit(1)
+                                            Text(song.artist)
+                                                .font(.custom("PlusJakartaSans-Regular", size: 11))
+                                                .foregroundColor(.white.opacity(0.55))
+                                                .lineLimit(1)
+                                        }
+                                        Spacer()
+                                        if player.currentSong?.id == song.id && player.isPlaying {
+                                            Image(systemName: "waveform")
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundColor(.white.opacity(0.8))
+                                        } else {
+                                            Image(systemName: "play")
+                                                .font(.system(size: 13, weight: .medium))
+                                                .foregroundColor(.white.opacity(0.45))
+                                        }
                                     }
-                                    Spacer()
-                                    Image(systemName: "ellipsis")
-                                        .font(.system(size: 15, weight: .semibold))
-                                        .foregroundColor(.white.opacity(0.45))
+                                    .padding(.horizontal, 20)
+                                    .padding(.vertical, 8)
+                                    .contentShape(Rectangle())
                                 }
-                                .padding(.horizontal, 20)
-                                .padding(.vertical, 8)
+                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
+
                 if let importError {
                     Text(importError)
                         .font(.custom("PlusJakartaSans-Regular", size: 11))
@@ -261,8 +457,7 @@ private struct YourVinylPlaylistView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { showingImporter = true } label: {
-                    Image(systemName: "plus")
-                        .foregroundColor(.white)
+                    Image(systemName: "plus").foregroundColor(.white)
                 }
             }
         }
@@ -280,5 +475,140 @@ private struct YourVinylPlaylistView: View {
             }
         }
         .onAppear { library.refresh() }
+        .sheet(isPresented: $showingPlayer) {
+            VinylPlayerView(player: player)
+                .preferredColorScheme(.dark)
+        }
+    }
+}
+
+private struct VinylPlayerView: View {
+    @ObservedObject var player: LocalAudioPlayer
+    @Environment(\.dismiss) private var dismiss
+    @State private var sliderValue: Double = 0
+
+    private let background = Color(red: 0.08, green: 0.06, blue: 0.12)
+
+    var body: some View {
+        ZStack {
+            background.ignoresSafeArea()
+            VStack(spacing: 0) {
+                HStack {
+                    Button("Done") { dismiss() }
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 13))
+                        .foregroundColor(.white.opacity(0.8))
+                    Spacer()
+                    Text("NOW PLAYING")
+                        .font(.custom("PlusJakartaSans-SemiBold", size: 10))
+                        .tracking(1.5)
+                        .foregroundColor(.white.opacity(0.45))
+                    Spacer()
+                    Button {
+                        player.stop()
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.7))
+                    }
+                }
+                .padding(.bottom, 30)
+
+                Spacer(minLength: 12)
+
+                Group {
+                    if let artwork = player.currentSong?.artwork {
+                        Image(uiImage: artwork)
+                            .resizable()
+                            .scaledToFit()
+                    } else {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(.white.opacity(0.07))
+                            .overlay {
+                                Image(systemName: "waveform")
+                                    .font(.system(size: 58, weight: .light))
+                                    .foregroundColor(.white.opacity(0.42))
+                            }
+                    }
+                }
+                .frame(maxWidth: 300)
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                Spacer(minLength: 28)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(player.currentSong?.title ?? "Nothing playing")
+                        .font(.custom("PlusJakartaSans-Bold", size: 22))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(player.currentSong?.artist ?? "Choose a song from Your Vinyl")
+                        .font(.custom("PlusJakartaSans-Regular", size: 14))
+                        .foregroundColor(.white.opacity(0.58))
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Slider(
+                    value: Binding(
+                        get: { min(player.currentTime, max(player.duration, 0)) },
+                        set: { player.seek(to: $0) }
+                    ),
+                    in: 0...max(player.duration, 1)
+                )
+                .tint(.white)
+                .padding(.top, 18)
+
+                HStack {
+                    Text(timeString(player.currentTime))
+                    Spacer()
+                    Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
+                }
+                .font(.custom("PlusJakartaSans-Regular", size: 10))
+                .foregroundColor(.white.opacity(0.45))
+
+                HStack(spacing: 42) {
+                    Button { player.playPrevious() } label: {
+                        Image(systemName: "backward.end.fill")
+                            .font(.system(size: 23))
+                    }
+                    Button { player.togglePlayback() } label: {
+                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 25, weight: .semibold))
+                            .foregroundColor(background)
+                            .frame(width: 66, height: 66)
+                            .background(Color.white, in: Circle())
+                    }
+                    Button { player.playNext() } label: {
+                        Image(systemName: "forward.end.fill")
+                            .font(.system(size: 23))
+                    }
+                }
+                .foregroundColor(.white)
+                .padding(.top, 28)
+
+                if let error = player.errorMessage {
+                    Text(error)
+                        .font(.custom("PlusJakartaSans-Regular", size: 11))
+                        .foregroundColor(.red.opacity(0.9))
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 16)
+                }
+
+                Spacer(minLength: 24)
+            }
+            .padding(.horizontal, 26)
+            .padding(.top, 20)
+            .padding(.bottom, 22)
+        }
+        .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
+            sliderValue = player.currentTime
+        }
+    }
+
+    private func timeString(_ time: TimeInterval) -> String {
+        guard time.isFinite else { return "0:00" }
+        let seconds = max(0, Int(time))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
