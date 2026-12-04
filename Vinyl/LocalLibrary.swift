@@ -653,8 +653,10 @@ private struct VinylPlayerView: View {
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                        .blur(radius: 28)
-                        
+                        .blur(radius: 9)
+                        .ignoresSafeArea()
+
+                    Color.black.opacity(0.34)
                         .ignoresSafeArea()
                 }
 
