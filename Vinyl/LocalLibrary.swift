@@ -656,7 +656,7 @@ private struct VinylPlayerView: View {
                         .blur(radius: 9)
                         .ignoresSafeArea()
 
-                    Color.black.opacity(0.34)
+                    Color.black.opacity(0.46)
                         .ignoresSafeArea()
                 }
 
