@@ -633,7 +633,7 @@ private struct VinylPlayerView: View {
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                        .blur(radius: 9)
+                        .blur(radius: 28)
                         
                         .ignoresSafeArea()
                 }
@@ -859,12 +859,11 @@ private struct VinylPlayerView: View {
             ForEach(visible, id: \.element.id) { index, line in
                 Text(line.text)
                     .font(.custom("PlusJakartaSans-Bold", size: 15))
-                    .foregroundColor(.white.opacity(index == active ? 1 : 0.72))
+                    .foregroundColor(index == active ? .white : .gray)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .blur(radius: index == active || active < 0 ? 0 : 4)
-                    .scaleEffect(index == active || active < 0 ? 1 : 0.88, anchor: .leading)
+                                        .scaleEffect(index == active || active < 0 ? 1 : 0.88, anchor: .leading)
                     .opacity(index == active || active < 0 ? 1 : 0.62)
                     .animation(.easeInOut(duration: 0.48), value: active)
             }
@@ -892,8 +891,7 @@ private struct VinylPlayerView: View {
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .blur(radius: index == active ? 0 : 2.5)
-                                .scaleEffect(index == active ? 1 : 0.86, anchor: .leading)
+                                                                .scaleEffect(index == active ? 1 : 0.86, anchor: .leading)
                                 .opacity(index == active ? 1 : (index < active ? 0.34 : 0.48))
                                 .animation(.easeInOut(duration: 0.42), value: active)
                         }
