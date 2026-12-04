@@ -398,6 +398,7 @@ private struct SignedInView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(background.ignoresSafeArea())
+            .ignoresSafeArea(.container, edges: .all)
             .sheet(item: $activeSidebarPage) { page in
                 SidebarDetailView(page: page)
                     .preferredColorScheme(.dark)
