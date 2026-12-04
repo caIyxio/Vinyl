@@ -354,43 +354,50 @@ private struct SignedInView: View {
                 .zIndex(2)
 
                 // Keep drawer gestures off the TabView so its tab bar remains tappable.
-                if sidebarProgress < 0.001 {
-                    Color.clear
-                        .frame(width: 26)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 8)
-                                .onChanged { value in
-                                    guard value.translation.width > 0,
-                                          abs(value.translation.width) > abs(value.translation.height) else { return }
-                                    if !isDraggingSidebar {
-                                        isDraggingSidebar = true
-                                        sidebarDragStartProgress = sidebarProgress
-                                    }
-                                    sidebarProgress = min(max(
-                                        sidebarDragStartProgress + value.translation.width / sidebarWidth,
-                                        0
-                                    ), 1)
+                // Keep this edge hit-area mounted; removing it mid-drag can
+                // invalidate SwiftUI's active gesture graph on iOS.
+                Color.clear
+                    .frame(width: 28)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .allowsHitTesting(sidebarProgress < 0.001)
+                    .gesture(
+                        DragGesture(minimumDistance: 12, coordinateSpace: .local)
+                            .onChanged { value in
+                                guard sidebarProgress < 0.001 || isDraggingSidebar,
+                                      value.translation.width > 0,
+                                      abs(value.translation.width) > abs(value.translation.height) else { return }
+                                if !isDraggingSidebar {
+                                    isDraggingSidebar = true
+                                    sidebarDragStartProgress = 0
                                 }
-                                .onEnded { value in
-                                    isDraggingSidebar = false
-                                    let projectedProgress = min(max(
-                                        sidebarDragStartProgress + value.predictedEndTranslation.width / sidebarWidth,
-                                        0
-                                    ), 1)
-                                    withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
-                                        sidebarProgress = projectedProgress > 0.5 ? 1 : 0
-                                    }
+                                guard sidebarWidth > 0 else { return }
+                                sidebarProgress = min(max(
+                                    sidebarDragStartProgress + value.translation.width / sidebarWidth,
+                                    0
+                                ), 1)
+                            }
+                            .onEnded { value in
+                                guard isDraggingSidebar else { return }
+                                isDraggingSidebar = false
+                                guard sidebarWidth > 0 else {
+                                    sidebarProgress = 0
+                                    return
                                 }
-                        )
-                        .zIndex(3)
-                }
+                                let projectedProgress = min(max(
+                                    sidebarDragStartProgress + value.predictedEndTranslation.width / sidebarWidth,
+                                    0
+                                ), 1)
+                                withAnimation(.spring(response: 0.48, dampingFraction: 0.90)) {
+                                    sidebarProgress = projectedProgress > 0.5 ? 1 : 0
+                                }
+                            }
+                    )
+                    .zIndex(3)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(background.ignoresSafeArea())
-            .clipped()
-                        .sheet(item: $activeSidebarPage) { page in
+            .sheet(item: $activeSidebarPage) { page in
                 SidebarDetailView(page: page)
                     .preferredColorScheme(.dark)
             }
