@@ -18,9 +18,8 @@ enum VinylPlaybackActivity {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = VinylPlaybackAttributes(songID: songID)
         let state = VinylPlaybackAttributes.ContentState(title: title, artist: artist, isPlaying: true)
-        let content = ActivityContent(state: state, staleDate: nil)
         do {
-            _ = try Activity.request(attributes: attributes, content: content, pushType: nil)
+            _ = try Activity.request(attributes: attributes, contentState: state, pushType: nil)
         } catch {
             // Live Activities are optional; playback itself must continue if one cannot start.
         }
@@ -28,9 +27,8 @@ enum VinylPlaybackActivity {
 
     static func update(title: String, artist: String, isPlaying: Bool) async {
         let state = VinylPlaybackAttributes.ContentState(title: title, artist: artist, isPlaying: isPlaying)
-        let content = ActivityContent(state: state, staleDate: nil)
         for activity in Activity<VinylPlaybackAttributes>.activities {
-            await activity.update(content)
+            await activity.update(using: state)
         }
     }
 
